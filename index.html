@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ClassHero Edu - Painel Escolar Gamificado</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassHero Edu</title>
   
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -14,811 +13,359 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
           }
         }
       }
     }
   </script>
   
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   
-  <!-- Lucide Icons Bundle -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  
-  <!-- React & React DOM -->
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-  
-  <!-- Babel compiler for inline JSX execution -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
   <style>
+    * { box-sizing: border-box; }
     body {
       font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f8fafc;
+      transition: background 0.3s;
     }
-    /* Scrollbar styles */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    .dark body {
+      background: #0f172a;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(100, 116, 139, 0.2);
-      border-radius: 9999px;
+    .modal-content {
+      background: white;
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      max-width: 48rem;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      position: relative;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(100, 116, 139, 0.4);
+    .dark .modal-content {
+      background: #0f172a;
+      border: 1px solid #1e293b;
     }
+    .toast {
+      position: fixed;
+      top: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: #4f46e5;
+      color: white;
+      font-weight: 700;
+      padding: 0.75rem 1.25rem;
+      border-radius: 1rem;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      animation: bounce 0.5s;
+    }
+    .toast.show {
+      display: flex;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      50% { transform: translateX(-50%) translateY(-10px); }
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors duration-300">
-  <div id="root"></div>
+<body>
+  <div id="app"></div>
 
-  <script type="text/babel">
-    const { useState, useEffect, useMemo, useRef } = React;
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // ============================================================
+      // CONSTANTES
+      // ============================================================
+      
+      const BODY_COLORS = ['#4ADE80', '#60A5FA', '#F472B6', '#FB923C', '#A78BFA', '#FBBF24', '#2DD4BF', '#F87171'];
+      
+      const POINT_CATEGORIES = [
+        { id: 'p-1', name: 'Participação Ativa', value: 1, type: 'positive' },
+        { id: 'p-2', name: 'Trabalho em Equipe', value: 2, type: 'positive' },
+        { id: 'p-3', name: 'Super Persistência', value: 1, type: 'positive' },
+        { id: 'p-4', name: 'Ajudando Outros', value: 1, type: 'positive' },
+        { id: 'p-5', name: 'Foco na Tarefa', value: 1, type: 'positive' },
+        { id: 'p-6', name: 'Grande Criatividade', value: 2, type: 'positive' },
+        { id: 'n-1', name: 'Fora de Tarefa', value: -1, type: 'needs_work' },
+        { id: 'n-2', name: 'Falta de Atenção', value: -1, type: 'needs_work' },
+        { id: 'n-3', name: 'Conversa Excessiva', value: -1, type: 'needs_work' }
+      ];
 
-    // Initial Data constants
-    const BODY_COLORS = ['#4ADE80', '#60A5FA', '#F472B6', '#FB923C', '#A78BFA', '#FBBF24', '#2DD4BF', '#F87171'];
-    
-    const POINT_CATEGORIES = [
-      { id: 'p-1', name: 'Participação Ativa', icon: 'sparkles', value: 1, type: 'positive', color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200' },
-      { id: 'p-2', name: 'Trabalho em Equipe', icon: 'users', value: 2, type: 'positive', color: 'text-blue-500 bg-blue-50 dark:bg-blue-950/30 border-blue-200' },
-      { id: 'p-3', name: 'Super Persistência', icon: 'flame', value: 1, type: 'positive', color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/30 border-amber-200' },
-      { id: 'p-4', name: 'Ajudando Outros', icon: 'heart', value: 1, type: 'positive', color: 'text-rose-500 bg-rose-50 dark:bg-rose-950/30 border-rose-200' },
-      { id: 'p-5', name: 'Foco na Tarefa', icon: 'target', value: 1, type: 'positive', color: 'text-indigo-500 bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200' },
-      { id: 'p-6', name: 'Grande Criatividade', icon: 'lightbulb', value: 2, type: 'positive', color: 'text-violet-500 bg-violet-50 dark:bg-violet-950/30 border-violet-200' },
-      { id: 'n-1', name: 'Fora de Tarefa', icon: 'clock', value: -1, type: 'needs_work', color: 'text-orange-500 bg-orange-50 dark:bg-orange-950/30 border-orange-200' },
-      { id: 'n-2', name: 'Falta de Atenção', icon: 'eye-off', value: -1, type: 'needs_work', color: 'text-red-500 bg-red-50 dark:bg-red-950/30 border-red-200' },
-      { id: 'n-3', name: 'Conversa Excessiva', icon: 'message-circle-off', value: -1, type: 'needs_work', color: 'text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30 border-yellow-200' }
-    ];
+      // ============================================================
+      // ESTADO GLOBAL
+      // ============================================================
+      
+      let state = {
+        darkMode: false,
+        activeTab: 'overview',
+        showAddStudentModal: false,
+        showPointModal: false,
+        selectedPointStudent: null,
+        selectedStudentId: '',
+        teacherTab: 'students',
+        parentTab: 'overview',
+        newPostContent: '',
+        toastMsg: null,
+        students: [],
+        storyPosts: [],
+        messages: [],
+        _tempAvatar: null
+      };
 
-    // Reusable Custom Lucide Icon Helper
-    const Icon = ({ name, className = "w-5 h-5", ...props }) => {
-      const kebabName = useMemo(() => {
-        return name
-          .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-          .toLowerCase();
-      }, [name]);
+      // Carregar dados do localStorage
+      try {
+        const saved = localStorage.getItem('classhero_students');
+        if (saved) state.students = JSON.parse(saved);
+      } catch(e) {}
+      
+      try {
+        const saved = localStorage.getItem('classhero_story');
+        if (saved) state.storyPosts = JSON.parse(saved);
+      } catch(e) {}
+      
+      try {
+        const saved = localStorage.getItem('classhero_messages');
+        if (saved) state.messages = JSON.parse(saved);
+      } catch(e) {}
+      
+      try {
+        const saved = localStorage.getItem('classhero_dark_mode');
+        if (saved) state.darkMode = saved === 'true';
+      } catch(e) {}
 
-      useEffect(() => {
-        if (window.lucide) {
-          window.lucide.createIcons();
-        }
-      });
-
-      return <i data-lucide={kebabName} className={className} {...props}></i>;
-    };
-
-    // Monster Avatar SVG drawing logic
-    const MonsterSvg = ({ config, size = 120, className = "" }) => {
-      const { bodyType, color, eyeType, mouthType, accessory } = config;
-
-      let bodyPath = 'M 50 20 C 80 20, 90 40, 90 70 C 90 100, 80 110, 50 110 C 20 110, 10 100, 10 70 C 10 40, 20 20, 50 20 Z';
-      if (bodyType === 'square') {
-        bodyPath = 'M 20 25 C 20 25, 80 25, 80 25 C 90 25, 90 35, 90 45 L 90 95 C 90 105, 80 110, 70 110 L 30 110 C 20 110, 10 105, 10 95 L 10 45 C 10 35, 10 25, 20 25 Z';
-      } else if (bodyType === 'bean') {
-        bodyPath = 'M 45 15 C 65 15, 85 25, 80 60 C 75 90, 85 110, 60 112 C 40 113, 20 108, 18 90 C 15 65, 25 15, 45 15 Z';
-      } else if (bodyType === 'triangle') {
-        bodyPath = 'M 50 15 C 65 15, 85 80, 88 95 C 90 105, 80 110, 70 110 L 30 110 C 20 110, 10 105, 12 95 C 15 80, 35 15, 50 15 Z';
+      // ============================================================
+      // FUNÇÕES AUXILIARES
+      // ============================================================
+      
+      function getActiveStudent() {
+        return state.students.find(s => s.id === state.selectedStudentId) || state.students[0] || null;
       }
 
-      return (
-        <svg viewBox="0 0 100 120" width={size} height={size} className={`select-none filter drop-shadow-md inline-block ${className}`}>
-          <defs>
-            <radialGradient id="shadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(0,0,0,0.15)" />
-              <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-            </radialGradient>
-            <linearGradient id="body-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="white" stopOpacity="0.3" />
-              <stop offset="50%" stopColor={color} />
-              <stop offset="100%" stopColor="black" stopOpacity="0.25" />
-            </linearGradient>
-          </defs>
-          <ellipse cx="50" cy="112" rx="35" ry="6" fill="url(#shadow)" />
-          <path d="M 25 25 Q 15 10, 10 15 Q 15 25, 25 28 Z" fill={color} filter="brightness(0.85)" />
-          <path d="M 75 25 Q 85 10, 90 15 Q 85 25, 75 28 Z" fill={color} filter="brightness(0.85)" />
-          <path d={bodyPath} fill={color} />
-          <path d={bodyPath} fill="url(#body-gradient)" className="mix-blend-overlay" />
-          <ellipse cx="33" cy="108" rx="8" ry="5" fill={color} filter="brightness(0.75)" />
-          <ellipse cx="67" cy="108" rx="8" ry="5" fill={color} filter="brightness(0.75)" />
-          <path d="M 12 65 Q -2 75, 4 82 Q 10 75, 15 68 Z" fill={color} filter="brightness(0.85)" />
-          <path d="M 88 65 Q 102 75, 96 82 Q 90 75, 85 68 Z" fill={color} filter="brightness(0.85)" />
-          <g>
-            {eyeType === 'one' && (
-              <g>
-                <circle cx="50" cy="50" r="14" fill="white" stroke="#333" strokeWidth="1.5" />
-                <circle cx="50" cy="50" r="7" fill="#6366F1" />
-                <circle cx="50" cy="50" r="3" fill="black" />
-                <circle cx="47" cy="47" r="1.5" fill="white" />
-              </g>
-            )}
-            {eyeType === 'two' && (
-              <g>
-                <circle cx="38" cy="52" r="9" fill="white" stroke="#333" strokeWidth="1.5" />
-                <circle cx="62" cy="52" r="9" fill="white" stroke="#333" strokeWidth="1.5" />
-                <circle cx="38" cy="52" r="4" fill="#10B981" />
-                <circle cx="62" cy="52" r="4" fill="#10B981" />
-                <circle cx="38" cy="52" r="2" fill="black" />
-                <circle cx="62" cy="52" r="2" fill="black" />
-                <circle cx="36" cy="50" r="1" fill="white" />
-                <circle cx="60" cy="50" r="1" fill="white" />
-              </g>
-            )}
-            {eyeType === 'cute' && (
-              <g>
-                <circle cx="36" cy="53" r="10" fill="black" />
-                <circle cx="64" cy="53" r="10" fill="black" />
-                <circle cx="33" cy="50" r="3.5" fill="white" />
-                <circle cx="39" cy="56" r="1.5" fill="white" />
-                <circle cx="61" cy="50" r="3.5" fill="white" />
-                <circle cx="67" cy="56" r="1.5" fill="white" />
-                <ellipse cx="26" cy="65" rx="4" ry="2" fill="#F43F5E" opacity="0.6" />
-                <ellipse cx="74" cy="65" rx="4" ry="2" fill="#F43F5E" opacity="0.6" />
-              </g>
-            )}
-            {eyeType === 'cool' && (
-              <g>
-                <path d="M 23 46 L 77 46 L 73 59 C 73 59, 65 62, 53 52 C 53 52, 40 62, 27 59 Z" fill="#1E293B" stroke="#000" strokeWidth="1" />
-                <path d="M 28 49 L 46 49 L 43 56 C 43 56, 38 58, 30 55 Z" fill="rgba(255,255,255,0.2)" />
-                <path d="M 54 49 L 72 49 L 69 56 C 69 56, 64 58, 56 55 Z" fill="rgba(255,255,255,0.2)" />
-                <rect x="47" y="48" width="6" height="2" fill="#94A3B8" />
-              </g>
-            )}
-            {eyeType === 'glasses' && (
-              <g>
-                <circle cx="36" cy="52" r="10" fill="none" stroke="#EF4444" strokeWidth="2.5" />
-                <circle cx="64" cy="52" r="10" fill="none" stroke="#EF4444" strokeWidth="2.5" />
-                <line x1="46" y1="52" x2="54" y2="52" stroke="#EF4444" strokeWidth="2.5" />
-                <circle cx="36" cy="52" r="3" fill="black" />
-                <circle cx="64" cy="52" r="3" fill="black" />
-              </g>
-            )}
-          </g>
-          <g>
-            {mouthType === 'smile' && (
-              <path d="M 40 73 Q 50 85, 60 73" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" />
-            )}
-            {mouthType === 'wide' && (
-              <g>
-                <path d="M 38 72 Q 50 92, 62 72 Z" fill="#475569" stroke="#1E293B" strokeWidth="1.5" />
-                <path d="M 44 80 Q 50 75, 56 80 Q 50 90, 44 80" fill="#FDA4AF" />
-              </g>
-            )}
-            {mouthType === 'tongue' && (
-              <g>
-                <path d="M 42 72 Q 50 82, 58 72" fill="none" stroke="#1E293B" strokeWidth="2.5" strokeLinecap="round" />
-                <path d="M 46 75 C 46 75, 46 86, 51 86 C 55 86, 54 75, 54 75 Z" fill="#F43F5E" stroke="#1E293B" strokeWidth="1" />
-              </g>
-            )}
-            {mouthType === 'gasp' && <ellipse cx="50" cy="78" rx="6" ry="8" fill="#1E293B" />}
-            {mouthType === 'determined' && <line x1="42" y1="76" x2="58" y2="76" stroke="#1E293B" strokeWidth="3.5" strokeLinecap="round" />}
-          </g>
-          <g>
-            {accessory === 'star' && (
-              <g transform="translate(18, 16)">
-                <polygon points="10,0 13,6 19,7 15,12 16,18 10,15 4,18 5,12 1,7 7,6" fill="#FBBF24" stroke="#D97706" strokeWidth="1" />
-              </g>
-            )}
-            {accessory === 'cap' && (
-              <g>
-                <path d="M 28 26 C 28 26, 50 12, 72 26 Z" fill="#EF4444" stroke="#B91C1C" strokeWidth="1" />
-                <ellipse cx="50" cy="15" rx="3" ry="1.5" fill="#EF4444" />
-                <path d="M 72 25 Q 85 24, 88 29 Q 78 31, 72 27 Z" fill="#3B82F6" />
-              </g>
-            )}
-            {accessory === 'headphones' && (
-              <g>
-                <path d="M 18 64 A 36 36 0 0 1 82 64" fill="none" stroke="#10B981" strokeWidth="3" />
-                <rect x="11" y="55" width="8" height="18" rx="4" fill="#059669" />
-                <rect x="81" y="55" width="8" height="18" rx="4" fill="#059669" />
-              </g>
-            )}
-            {accessory === 'bow' && (
-              <g transform="translate(40, 10)">
-                <path d="M 0 6 C -5 1, -12 1, -8 8 C -5 14, 0 10, 0 10 Z" fill="#F472B6" stroke="#DB2777" strokeWidth="1" />
-                <path d="M 20 6 C 25 1, 32 1, 28 8 C 25 14, 20 10, 20 10 Z" fill="#F472B6" stroke="#DB2777" strokeWidth="1" />
-                <circle cx="10" cy="8" r="4.5" fill="#DB2777" />
-              </g>
-            )}
-          </g>
-        </svg>
-      );
-    };
+      function saveState() {
+        try {
+          localStorage.setItem('classhero_students', JSON.stringify(state.students));
+          localStorage.setItem('classhero_story', JSON.stringify(state.storyPosts));
+          localStorage.setItem('classhero_messages', JSON.stringify(state.messages));
+          localStorage.setItem('classhero_dark_mode', String(state.darkMode));
+        } catch(e) {}
+      }
 
-    // Avatar Customizer Selection Panel
-    const AvatarCustomizer = ({ config, onChange }) => {
-      const update = (key, value) => onChange({ ...config, [key]: value });
+      function showToast(msg) {
+        state.toastMsg = msg;
+        render();
+        setTimeout(() => {
+          state.toastMsg = null;
+          render();
+        }, 3500);
+      }
 
-      return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 shadow-xl grid md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950/40 p-5 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 min-h-[220px]">
-            <MonsterSvg config={config} size={150} />
-            <p className="mt-3 text-[10px] font-mono text-slate-500 bg-white dark:bg-slate-900 px-3 py-1 rounded-full border border-slate-100 dark:border-slate-800 shadow-sm flex items-center gap-1">
-              <Icon name="sparkles" className="w-3 h-3 text-yellow-500" /> Mascote Customizado
-            </p>
-          </div>
-          <div className="md:col-span-8 space-y-4">
-            <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">Personalize seu Mascote</h3>
-            
-            {/* Color Select */}
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 block mb-1">COR DO CORPO</span>
-              <div className="flex flex-wrap gap-2">
-                {BODY_COLORS.map(c => (
-                  <button
-                    key={c}
-                    type="button"
-                    style={{ backgroundColor: c }}
-                    onClick={() => update('color', c)}
-                    className={`w-7 h-7 rounded-full border-2 transition ${
-                      config.color === c ? 'border-slate-800 dark:border-white scale-110 shadow-md' : 'border-transparent'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-3.5">
-              {/* Body Type */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 block">FORMATO DO CORPO</label>
-                <select
-                  value={config.bodyType}
-                  onChange={e => update('bodyType', e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300"
-                >
-                  <option value="round">Arredondado</option>
-                  <option value="square">Quadrado</option>
-                  <option value="bean">Feijãozinho</option>
-                  <option value="triangle">Triangular</option>
-                </select>
-              </div>
-
-              {/* Eyes Type */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 block">ESTILO DE OLHOS</label>
-                <select
-                  value={config.eyeType}
-                  onChange={e => update('eyeType', e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300"
-                >
-                  <option value="two">Padrão (Dois Olhos)</option>
-                  <option value="one">Ciclope (Um Olho)</option>
-                  <option value="cute">Fofinho / Brilhante</option>
-                  <option value="cool">Óculos Escuros</option>
-                  <option value="glasses">Óculos de Leitura</option>
-                </select>
-              </div>
-
-              {/* Mouth Type */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 block">BOCA / EXPRESSÃO</label>
-                <select
-                  value={config.mouthType}
-                  onChange={e => update('mouthType', e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300"
-                >
-                  <option value="smile">Sorriso Alegre</option>
-                  <option value="wide">Sorrisão Feliz</option>
-                  <option value="tongue">Brincalhão (Língua)</option>
-                  <option value="gasp">Espantado</option>
-                  <option value="determined">Determinado</option>
-                </select>
-              </div>
-
-              {/* Accessory Type */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 block">ACESSÓRIO DE CABEÇA</label>
-                <select
-                  value={config.accessory}
-                  onChange={e => update('accessory', e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300"
-                >
-                  <option value="none">Nenhum</option>
-                  <option value="cap">Boné de Lado</option>
-                  <option value="headphones">Fones Headphones</option>
-                  <option value="bow">Laço Rosa</option>
-                  <option value="star">Estrela Mágica</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    };
-
-    // Modal to create/register a new student profile
-    const AddStudentModal = ({ isOpen, onClose, onAddStudent }) => {
-      const [name, setName] = useState('');
-      const [parentName, setParentName] = useState('');
-      const [avatar, setAvatar] = useState({ bodyType: 'round', color: '#60A5FA', eyeType: 'two', mouthType: 'smile', accessory: 'none' });
-      const [error, setError] = useState('');
-
-      if (!isOpen) return null;
-
-      const handleRandom = () => {
+      function getRandomAvatar() {
         const bodyOptions = ['round', 'square', 'bean', 'triangle'];
         const eyeOptions = ['two', 'one', 'cute', 'cool', 'glasses'];
         const mouthOptions = ['smile', 'wide', 'tongue', 'gasp', 'determined'];
         const accOptions = ['none', 'star', 'cap', 'headphones', 'bow'];
-        setAvatar({
+        return {
           bodyType: bodyOptions[Math.floor(Math.random() * bodyOptions.length)],
           color: BODY_COLORS[Math.floor(Math.random() * BODY_COLORS.length)],
           eyeType: eyeOptions[Math.floor(Math.random() * eyeOptions.length)],
           mouthType: mouthOptions[Math.floor(Math.random() * mouthOptions.length)],
           accessory: accOptions[Math.floor(Math.random() * accOptions.length)]
-        });
-      };
-
-      const handleSubmit = (e) => {
-        e.preventDefault();
-        if (!name.trim() || !parentName.trim()) {
-          setError('Preencha o nome do aluno e do responsável!');
-          return;
-        }
-
-        const newStudent = {
-          id: `st-${Date.now()}`,
-          name: name.trim(),
-          parentName: parentName.trim(),
-          points: 10,
-          level: 1,
-          xp: 0,
-          avatar,
-          badges: ['Recém-Chegado ✨'],
-          goals: [
-            { id: `g-${Date.now()}-1`, title: 'Participar ativamente das aulas', category: 'behavior', completed: false, targetDate: '' },
-            { id: `g-${Date.now()}-2`, title: 'Ler 15 minutos hoje', category: 'academic', completed: false, targetDate: '' },
-            { id: `g-${Date.now()}-3`, title: 'Ajudar um amigo na tarefa', category: 'social', completed: false, targetDate: '' }
-          ]
         };
+      }
 
-        onAddStudent(newStudent);
-        setName('');
-        setParentName('');
-        setError('');
-        onClose();
-      };
-
-      return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <button onClick={onClose} className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-              <Icon name="x" className="w-5 h-5" />
-            </button>
-            <div className="text-center">
-              <h2 className="text-xl font-extrabold text-slate-800 dark:text-slate-100">Criar Novo Monstrinho ClassHero</h2>
-              <p className="text-xs text-slate-400 mt-1">Insira os dados da criança e configure seu primeiro avatar especial!</p>
-            </div>
-
-            {error && <div className="bg-red-50 text-red-600 p-2.5 rounded-xl text-xs text-center font-bold">⚠️ {error}</div>}
-
-            <form onSubmit={handleSubmit} className="grid md:grid-cols-12 gap-5">
-              <div className="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-dashed relative">
-                <button type="button" onClick={handleRandom} className="absolute top-2 right-2 px-2 py-1 bg-white dark:bg-slate-800 border rounded-lg text-[9px] font-bold text-indigo-600 flex items-center gap-1 shadow-sm">
-                  <Icon name="wand-2" className="w-2.5 h-2.5" /> Aleatório
-                </button>
-                <MonsterSvg config={avatar} size={100} />
-              </div>
-              <div className="md:col-span-8 space-y-4">
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-400">NOME DO ALUNO</label>
-                    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Lucas Silva" className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs" />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-400">NOME DO RESPONSÁVEL</label>
-                    <input type="text" value={parentName} onChange={e => setParentName(e.target.value)} placeholder="Ex: Carla Silva" className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs" />
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 block mb-1">COR DO CORPO</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {BODY_COLORS.map(c => (
-                      <button key={c} type="button" style={{ backgroundColor: c }} onClick={() => setAvatar({ ...avatar, color: c })} className={`w-5.5 h-5.5 rounded-full border transition ${avatar.color === c ? 'border-indigo-600 scale-110' : 'border-transparent'}`} />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">FORMATO</span>
-                    <select value={avatar.bodyType} onChange={e => setAvatar({ ...avatar, bodyType: e.target.value })} className="w-full bg-slate-50 dark:bg-slate-950 border text-xs py-1 px-2 rounded-xl">
-                      <option value="round">Arredondado</option>
-                      <option value="square">Quadrado</option>
-                      <option value="bean">Feijãozinho</option>
-                      <option value="triangle">Triangular</option>
-                    </select>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400 block">ACESSÓRIO</span>
-                    <select value={avatar.accessory} onChange={e => setAvatar({ ...avatar, accessory: e.target.value })} className="w-full bg-slate-50 dark:bg-slate-950 border text-xs py-1 px-2 rounded-xl">
-                      <option value="none">Nenhum</option>
-                      <option value="cap">Boné Escolar</option>
-                      <option value="headphones">Fones Headphones</option>
-                      <option value="bow">Laço Decorado</option>
-                      <option value="star">Estrela Mágica</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button type="button" onClick={onClose} className="w-1/3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 rounded-xl text-xs font-bold">Cancelar</button>
-                  <button type="submit" className="w-2/3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">Salvar Mascote</button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      );
-    };
-
-    // Shared: Class Story feed post view with comment drawer
-    const ClassStoryFeed = ({ storyPosts, onLike, onDelete, onComment, userRole, parentName = "Responsável" }) => {
-      const [commentInput, setCommentInput] = useState({});
-
-      const handleCommentSubmit = (postId, e) => {
-        e.preventDefault();
-        const text = commentInput[postId];
-        if (!text || !text.trim()) return;
-
-        onComment(postId, text.trim(), parentName);
-        setCommentInput({ ...commentInput, [postId]: '' });
-      };
-
-      return (
-        <div className="space-y-4">
-          {storyPosts.length === 0 ? (
-            <div className="text-center py-10 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed">
-              <Icon name="file-text" className="w-8 h-8 text-slate-400 mx-auto mb-2 animate-bounce" />
-              <p className="text-xs text-slate-500 font-bold">Mural vazio no momento.</p>
-              <p className="text-[11px] text-slate-400">Atividades e novidades compartilhadas aparecerão listadas aqui.</p>
-            </div>
-          ) : (
-            storyPosts.map(post => (
-              <div key={post.id} className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm space-y-4">
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center font-bold text-indigo-600 text-xs border">
-                      RM
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-slate-800 dark:text-slate-100">{post.author}</span>
-                        <span className="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-slate-500 font-semibold">{post.role}</span>
-                      </div>
-                      <span className="text-[9px] text-slate-400 block">{post.date}</span>
-                    </div>
-                  </div>
-                  {userRole === 'teacher' && (
-                    <button onClick={() => onDelete(post.id)} className="text-slate-300 hover:text-red-500 p-1 rounded-lg transition" title="Remover postagem">
-                      <Icon name="trash-2" className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">{post.content}</p>
-
-                <div className="flex items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                  <button onClick={() => onLike(post.id)} className="flex items-center gap-1.5 text-slate-500 hover:text-indigo-600 font-bold transition">
-                    <Icon name="thumbs-up" className="w-3.5 h-3.5" /> Curtir ({post.likes})
-                  </button>
-                  <span className="text-slate-400">💬 {post.comments.length} Comentários</span>
-                </div>
-
-                {/* Comments box */}
-                <div className="space-y-2 border-t border-slate-50 dark:border-slate-800/60 pt-3">
-                  {post.comments.length > 0 && (
-                    <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
-                      {post.comments.map(c => (
-                        <div key={c.id} className="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl text-xs">
-                          <div className="flex justify-between font-bold text-slate-700 dark:text-slate-300 text-[10px]">
-                            <span>{c.author}</span>
-                            <span className="text-[9px] text-slate-400 font-normal">{c.date}</span>
-                          </div>
-                          <p className="text-slate-600 dark:text-slate-400 mt-0.5 text-xs">{c.content}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Comment Sender Form */}
-                  <form onSubmit={e => handleCommentSubmit(post.id, e)} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={commentInput[post.id] || ''}
-                      onChange={e => setCommentInput({ ...commentInput, [post.id]: e.target.value })}
-                      placeholder={userRole === 'teacher' ? "Responda como professor..." : "Envie um comentário acolhedor..."}
-                      className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                    />
-                    <button type="submit" className="px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 font-bold rounded-xl text-xs transition">
-                      Enviar
-                    </button>
-                  </form>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      );
-    };
-
-    // Shared Chat Component (Parent & Teacher Messenger)
-    const ChatBox = ({ messages, activeStudentId, student, onSend, senderRole }) => {
-      const [chatInput, setChatInput] = useState('');
-      const messageFeed = useMemo(() => messages.filter(m => m.studentId === activeStudentId), [messages, activeStudentId]);
-
-      const handleSubmit = (e) => {
-        e.preventDefault();
-        if (!chatInput.trim()) return;
-        onSend(activeStudentId, chatInput.trim(), senderRole);
-        setChatInput('');
-      };
-
-      return (
-        <div className="space-y-4">
-          <div className="space-y-3.5 max-h-[300px] overflow-y-auto p-3.5 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-slate-100 dark:border-slate-800">
-            {messageFeed.length === 0 ? (
-              <p className="text-center py-10 text-xs text-slate-400 italic">Nenhuma mensagem direta ainda. Inicie o diálogo de forma amigável!</p>
-            ) : (
-              messageFeed.map(msg => {
-                const isMine = msg.sender === senderRole;
-                return (
-                  <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[85%] rounded-2xl p-3 text-xs shadow-sm ${
-                      isMine ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-tl-none'
-                    }`}>
-                      <p className="leading-relaxed">{msg.content}</p>
-                      <span className={`text-[8px] block mt-1 text-right ${isMine ? 'text-indigo-200' : 'text-slate-400'}`}>
-                        {msg.timestamp}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-          <form onSubmit={handleSubmit} className="flex gap-2">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={e => setChatInput(e.target.value)}
-              placeholder={`Escreva uma mensagem para ${senderRole === 'teacher' ? student.parentName : 'Prof. Renato Mendes'}...`}
-              className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-700 dark:text-slate-300"
-            />
-            <button type="submit" className="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition">
-              <Icon name="send" className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      );
-    };
-
-    // Sub-View: Description Landing Page
-    const OverviewSection = ({ onStart }) => (
-      <div className="space-y-12 max-w-5xl mx-auto py-4">
-        <div className="text-center space-y-6 bg-gradient-to-tr from-indigo-50/50 via-sky-50/40 to-emerald-50/50 dark:from-indigo-950/20 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-100 dark:border-slate-800/60 p-8 md:p-12 rounded-3xl shadow-xl relative overflow-hidden">
-          <div className="absolute top-4 right-4 bg-amber-400 text-amber-950 text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1 animate-bounce">
-            <Icon name="sparkles" className="w-3.5 h-3.5" /> Estilo ClassDojo
-          </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight leading-tight">
-            Aproximando Escolas e Famílias com <span className="text-indigo-600 dark:text-indigo-400">Mascotes Gamificados</span>!
-          </h1>
-          <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            O ClassHero transforma o desenvolvimento comportamental e socioemocional das crianças em uma jornada divertida. Conecte professores, alunos e famílias de forma acolhedora.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3.5 pt-2">
-            <button onClick={() => onStart('teacher')} className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">
-              <Icon name="user-check" className="w-4 h-4" /> Professor Renato Mendes
-            </button>
-            <button onClick={() => onStart('parent')} className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">
-              <Icon name="heart" className="w-4 h-4" /> Visão dos Responsáveis
-            </button>
-            <button onClick={() => onStart('student')} className="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">
-              <Icon name="sparkles" className="w-4 h-4" /> Visão dos Alunos
-            </button>
-          </div>
-        </div>
-
-        {/* Pillars Grid */}
-        <div className="grid md:grid-cols-3 gap-6">
-          <div className="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl w-fit">
-              <Icon name="award" className="w-5 h-5" />
-            </div>
-            <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">Gamificação e Recompensas</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Atribua pontos positivos por atitudes exemplares, trabalho em equipe e dedicação. Acompanhe a progressão de nível e badges dos alunos!
-            </p>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
-            <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl w-fit">
-              <Icon name="message-square" className="w-5 h-5" />
-            </div>
-            <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">Diálogo Fluido com Pais</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Compartilhe fotos e avisos no Mural Escolar seguro e converse diretamente em canais privados para alinhar o progresso socioemocional.
-            </p>
-          </div>
-          <div className="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 text-amber-500 dark:text-amber-400 rounded-xl w-fit">
-              <Icon name="book-open" className="w-5 h-5" />
-            </div>
-            <h3 className="font-extrabold text-slate-800 dark:text-slate-100 text-base">Metas e Evolução do Aluno</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              As crianças podem customizar seus próprios monstrinhos de estimação virtual e completar missões lúdicas diárias para subir de nível acadêmico!
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-
-    // Main App Component
-    function App() {
-      const [darkMode, setDarkMode] = useState(() => localStorage.getItem('classhero_dark_mode') === 'true');
-      const [activeTab, setActiveTab] = useState('overview');
-      const [showAddStudentModal, setShowAddStudentModal] = useState(false);
-
-      // Core States
-      const [students, setStudents] = useState(() => {
-        const saved = localStorage.getItem('classhero_students');
-        return saved ? JSON.parse(saved) : [];
-      });
-
-      const [storyPosts, setStoryPosts] = useState(() => {
-        const saved = localStorage.getItem('classhero_story');
-        return saved ? JSON.parse(saved) : [];
-      });
-
-      const [messages, setMessages] = useState(() => {
-        const saved = localStorage.getItem('classhero_messages');
-        return saved ? JSON.parse(saved) : [];
-      });
-
-      // Role active sub-selectors
-      const [selectedStudentId, setSelectedStudentId] = useState('');
-      const [teacherTab, setTeacherTab] = useState('students');
-      const [parentTab, setParentTab] = useState('overview');
-      const [showPointModal, setShowPointModal] = useState(false);
-      const [selectedPointStudent, setSelectedPointStudent] = useState(null);
-      const [newPostContent, setNewPostContent] = useState('');
+      // ============================================================
+      // RENDERIZAÇÃO SVG MONSTER
+      // ============================================================
       
-      // Level milestone alert banner state
-      const [toastMsg, setToastMsg] = useState(null);
-
-      // Effect synchronizations to local storage
-      useEffect(() => {
-        localStorage.setItem('classhero_students', JSON.stringify(students));
-      }, [students]);
-
-      useEffect(() => {
-        localStorage.setItem('classhero_story', JSON.stringify(storyPosts));
-      }, [storyPosts]);
-
-      useEffect(() => {
-        localStorage.setItem('classhero_messages', JSON.stringify(messages));
-      }, [messages]);
-
-      useEffect(() => {
-        localStorage.setItem('classhero_dark_mode', String(darkMode));
-        if (darkMode) {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
+      function renderMonsterSvg(config, size) {
+        if (!config) return '';
+        size = size || 120;
+        
+        const { bodyType, color, eyeType, mouthType, accessory } = config;
+        
+        let bodyPath = 'M 50 20 C 80 20, 90 40, 90 70 C 90 100, 80 110, 50 110 C 20 110, 10 100, 10 70 C 10 40, 20 20, 50 20 Z';
+        if (bodyType === 'square') {
+          bodyPath = 'M 20 25 C 20 25, 80 25, 80 25 C 90 25, 90 35, 90 45 L 90 95 C 90 105, 80 110, 70 110 L 30 110 C 20 110, 10 105, 10 95 L 10 45 C 10 35, 10 25, 20 25 Z';
+        } else if (bodyType === 'bean') {
+          bodyPath = 'M 45 15 C 65 15, 85 25, 80 60 C 75 90, 85 110, 60 112 C 40 113, 20 108, 18 90 C 15 65, 25 15, 45 15 Z';
+        } else if (bodyType === 'triangle') {
+          bodyPath = 'M 50 15 C 65 15, 85 80, 88 95 C 90 105, 80 110, 70 110 L 30 110 C 20 110, 10 105, 12 95 C 15 80, 35 15, 50 15 Z';
         }
-      }, [darkMode]);
 
-      // Set valid default active student id on change
-      useEffect(() => {
-        if (students.length > 0 && (!selectedStudentId || !students.some(s => s.id === selectedStudentId))) {
-          setSelectedStudentId(students[0].id);
+        let eyesHtml = '';
+        if (eyeType === 'one') {
+          eyesHtml = `
+            <circle cx="50" cy="50" r="14" fill="white" stroke="#333" stroke-width="1.5"/>
+            <circle cx="50" cy="50" r="7" fill="#6366F1"/>
+            <circle cx="50" cy="50" r="3" fill="black"/>
+            <circle cx="47" cy="47" r="1.5" fill="white"/>
+          `;
+        } else if (eyeType === 'two') {
+          eyesHtml = `
+            <circle cx="38" cy="52" r="9" fill="white" stroke="#333" stroke-width="1.5"/>
+            <circle cx="62" cy="52" r="9" fill="white" stroke="#333" stroke-width="1.5"/>
+            <circle cx="38" cy="52" r="4" fill="#10B981"/>
+            <circle cx="62" cy="52" r="4" fill="#10B981"/>
+            <circle cx="38" cy="52" r="2" fill="black"/>
+            <circle cx="62" cy="52" r="2" fill="black"/>
+            <circle cx="36" cy="50" r="1" fill="white"/>
+            <circle cx="60" cy="50" r="1" fill="white"/>
+          `;
+        } else if (eyeType === 'cute') {
+          eyesHtml = `
+            <circle cx="36" cy="53" r="10" fill="black"/>
+            <circle cx="64" cy="53" r="10" fill="black"/>
+            <circle cx="33" cy="50" r="3.5" fill="white"/>
+            <circle cx="39" cy="56" r="1.5" fill="white"/>
+            <circle cx="61" cy="50" r="3.5" fill="white"/>
+            <circle cx="67" cy="56" r="1.5" fill="white"/>
+            <ellipse cx="26" cy="65" rx="4" ry="2" fill="#F43F5E" opacity="0.6"/>
+            <ellipse cx="74" cy="65" rx="4" ry="2" fill="#F43F5E" opacity="0.6"/>
+          `;
+        } else if (eyeType === 'cool') {
+          eyesHtml = `
+            <path d="M 23 46 L 77 46 L 73 59 C 73 59, 65 62, 53 52 C 53 52, 40 62, 27 59 Z" fill="#1E293B" stroke="#000" stroke-width="1"/>
+            <path d="M 28 49 L 46 49 L 43 56 C 43 56, 38 58, 30 55 Z" fill="rgba(255,255,255,0.2)"/>
+            <path d="M 54 49 L 72 49 L 69 56 C 69 56, 64 58, 56 55 Z" fill="rgba(255,255,255,0.2)"/>
+            <rect x="47" y="48" width="6" height="2" fill="#94A3B8"/>
+          `;
+        } else if (eyeType === 'glasses') {
+          eyesHtml = `
+            <circle cx="36" cy="52" r="10" fill="none" stroke="#EF4444" stroke-width="2.5"/>
+            <circle cx="64" cy="52" r="10" fill="none" stroke="#EF4444" stroke-width="2.5"/>
+            <line x1="46" y1="52" x2="54" y2="52" stroke="#EF4444" stroke-width="2.5"/>
+            <circle cx="36" cy="52" r="3" fill="black"/>
+            <circle cx="64" cy="52" r="3" fill="black"/>
+          `;
         }
-      }, [students, selectedStudentId]);
 
-      const activeStudent = useMemo(() => {
-        return students.find(s => s.id === selectedStudentId) || students[0];
-      }, [students, selectedStudentId]);
+        let mouthHtml = '';
+        if (mouthType === 'smile') {
+          mouthHtml = `<path d="M 40 73 Q 50 85, 60 73" fill="none" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>`;
+        } else if (mouthType === 'wide') {
+          mouthHtml = `
+            <path d="M 38 72 Q 50 92, 62 72 Z" fill="#475569" stroke="#1E293B" stroke-width="1.5"/>
+            <path d="M 44 80 Q 50 75, 56 80 Q 50 90, 44 80" fill="#FDA4AF"/>
+          `;
+        } else if (mouthType === 'tongue') {
+          mouthHtml = `
+            <path d="M 42 72 Q 50 82, 58 72" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M 46 75 C 46 75, 46 86, 51 86 C 55 86, 54 75, 54 75 Z" fill="#F43F5E" stroke="#1E293B" stroke-width="1"/>
+          `;
+        } else if (mouthType === 'gasp') {
+          mouthHtml = `<ellipse cx="50" cy="78" rx="6" ry="8" fill="#1E293B"/>`;
+        } else if (mouthType === 'determined') {
+          mouthHtml = `<line x1="42" y1="76" x2="58" y2="76" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round"/>`;
+        }
 
-      // Action Handlers
-      const triggerToast = (msg) => {
-        setToastMsg(msg);
-        setTimeout(() => setToastMsg(null), 3500);
+        let accessoryHtml = '';
+        if (accessory === 'star') {
+          accessoryHtml = `<polygon points="10,0 13,6 19,7 15,12 16,18 10,15 4,18 5,12 1,7 7,6" fill="#FBBF24" stroke="#D97706" stroke-width="1" transform="translate(18, 16)"/>`;
+        } else if (accessory === 'cap') {
+          accessoryHtml = `
+            <path d="M 28 26 C 28 26, 50 12, 72 26 Z" fill="#EF4444" stroke="#B91C1C" stroke-width="1"/>
+            <ellipse cx="50" cy="15" rx="3" ry="1.5" fill="#EF4444"/>
+            <path d="M 72 25 Q 85 24, 88 29 Q 78 31, 72 27 Z" fill="#3B82F6"/>
+          `;
+        } else if (accessory === 'headphones') {
+          accessoryHtml = `
+            <path d="M 18 64 A 36 36 0 0 1 82 64" fill="none" stroke="#10B981" stroke-width="3"/>
+            <rect x="11" y="55" width="8" height="18" rx="4" fill="#059669"/>
+            <rect x="81" y="55" width="8" height="18" rx="4" fill="#059669"/>
+          `;
+        } else if (accessory === 'bow') {
+          accessoryHtml = `
+            <g transform="translate(40, 10)">
+              <path d="M 0 6 C -5 1, -12 1, -8 8 C -5 14, 0 10, 0 10 Z" fill="#F472B6" stroke="#DB2777" stroke-width="1"/>
+              <path d="M 20 6 C 25 1, 32 1, 28 8 C 25 14, 20 10, 20 10 Z" fill="#F472B6" stroke="#DB2777" stroke-width="1"/>
+              <circle cx="10" cy="8" r="4.5" fill="#DB2777"/>
+            </g>
+          `;
+        }
+
+        return `
+          <svg viewBox="0 0 100 120" width="${size}" height="${size}" class="select-none inline-block">
+            <ellipse cx="50" cy="112" rx="35" ry="6" fill="rgba(0,0,0,0.1)"/>
+            <path d="M 25 25 Q 15 10, 10 15 Q 15 25, 25 28 Z" fill="${color}" filter="brightness(0.85)"/>
+            <path d="M 75 25 Q 85 10, 90 15 Q 85 25, 75 28 Z" fill="${color}" filter="brightness(0.85)"/>
+            <path d="${bodyPath}" fill="${color}"/>
+            <ellipse cx="33" cy="108" rx="8" ry="5" fill="${color}" filter="brightness(0.75)"/>
+            <ellipse cx="67" cy="108" rx="8" ry="5" fill="${color}" filter="brightness(0.75)"/>
+            <path d="M 12 65 Q -2 75, 4 82 Q 10 75, 15 68 Z" fill="${color}" filter="brightness(0.85)"/>
+            <path d="M 88 65 Q 102 75, 96 82 Q 90 75, 85 68 Z" fill="${color}" filter="brightness(0.85)"/>
+            ${eyesHtml}
+            ${mouthHtml}
+            ${accessoryHtml}
+          </svg>
+        `;
+      }
+
+      // ============================================================
+      // HANDLERS
+      // ============================================================
+      
+      window.handleAddStudent = function(newStudent) {
+        state.students.push(newStudent);
+        state.selectedStudentId = newStudent.id;
+        saveState();
+        showToast('🎉 Bem-vindo, ' + newStudent.name + '!');
+        state.showAddStudentModal = false;
+        render();
       };
 
-      const handleAddStudent = (newStudent) => {
-        setStudents(prev => [...prev, newStudent]);
-        setSelectedStudentId(newStudent.id);
-        triggerToast(`🎉 Bem-vindo, ${newStudent.name}! Mascote criado com sucesso!`);
-      };
-
-      const handleSendMessage = (studentId, content, sender) => {
-        const newMsg = {
-          id: `msg-${Date.now()}`,
-          sender,
-          studentId,
-          content,
-          timestamp: 'Hoje, ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-        };
-        setMessages(prev => [...prev, newMsg]);
-      };
-
-      const handleAddComment = (postId, content, author) => {
-        const updated = storyPosts.map(post => {
-          if (post.id === postId) {
-            return {
-              ...post,
-              comments: [...post.comments, { id: `c-${Date.now()}`, author, content, date: 'Agora mesmo' }]
-            };
+      window.handleDeleteStudent = function(id) {
+        if (confirm('Remover este aluno?')) {
+          state.students = state.students.filter(s => s.id !== id);
+          if (state.selectedStudentId === id) {
+            state.selectedStudentId = state.students[0]?.id || '';
           }
-          return post;
-        });
-        setStoryPosts(updated);
+          saveState();
+          render();
+        }
       };
 
-      const handleLikePost = (postId) => {
-        setStoryPosts(prev => prev.map(p => p.id === postId ? { ...p, likes: p.likes + 1 } : p));
-      };
-
-      const handleDeletePost = (postId) => {
-        setStoryPosts(prev => prev.filter(p => p.id !== postId));
-        triggerToast('Postagem removida do mural.');
-      };
-
-      const handleCreatePost = (e) => {
-        e.preventDefault();
-        if (!newPostContent.trim()) return;
-
-        const newPost = {
-          id: `post-${Date.now()}`,
-          author: 'Prof. Renato Mendes',
-          role: 'Professor',
-          content: newPostContent.trim(),
-          likes: 0,
-          date: 'Agora mesmo',
-          comments: []
-        };
-
-        setStoryPosts(prev => [newPost, ...prev]);
-        setNewPostContent('');
-        triggerToast('Post publicado no mural da escola! 📝');
-      };
-
-      // Award Points handler (Teacher panel)
-      const handleGivePoints = (category) => {
-        if (!selectedPointStudent) {
-          // Award points to the whole class
-          setStudents(prev => prev.map(s => {
+      window.handleGivePoints = function(category) {
+        const target = state.selectedPointStudent;
+        
+        if (!target) {
+          state.students = state.students.map(s => {
             const val = category.value;
-            const newPoints = s.points + val;
-            const newXp = s.xp + (val > 0 ? val * 10 : 0);
-            const newLevel = Math.max(1, Math.floor(newXp / 100) + 1);
-            return { ...s, points: newPoints, xp: newXp, level: newLevel };
-          }));
-          triggerToast(`Atribuído "${category.name}" para toda a classe! ✨`);
+            return { ...s, points: s.points + val, xp: s.xp + (val > 0 ? val * 10 : 0) };
+          });
+          showToast('Atribuído "' + category.name + '" para toda a classe! ✨');
         } else {
-          // Individual award
-          setStudents(prev => prev.map(s => {
-            if (s.id === selectedPointStudent.id) {
+          state.students = state.students.map(s => {
+            if (s.id === target.id) {
               const val = category.value;
               const newPoints = s.points + val;
               const newXp = s.xp + (val > 0 ? val * 10 : 0);
               const newLevel = Math.max(1, Math.floor(newXp / 100) + 1);
 
               if (newLevel > s.level) {
-                triggerToast(`🏆 LEVEL UP! ${s.name} alcançou o Nível ${newLevel}!`);
+                showToast('🏆 LEVEL UP! ' + s.name + ' alcançou o Nível ' + newLevel + '!');
               } else {
-                triggerToast(`Feedback "${category.name}" adicionado para ${s.name}!`);
+                showToast('Feedback "' + category.name + '" adicionado para ' + s.name + '!');
               }
 
-              // Badges
               const badges = [...s.badges];
               if (newPoints >= 30 && !badges.includes('Herói da Turma 🏆')) {
                 badges.push('Herói da Turma 🏆');
@@ -829,566 +376,1002 @@
               return { ...s, points: newPoints, xp: newXp, level: newLevel, badges };
             }
             return s;
-          }));
+          });
         }
-        setShowPointModal(false);
-        setSelectedPointStudent(null);
+        
+        state.showPointModal = false;
+        state.selectedPointStudent = null;
+        saveState();
+        render();
       };
 
-      // Toggle Quests goals (Student panel)
-      const handleToggleGoal = (goalId) => {
-        setStudents(prev => prev.map(s => {
-          if (s.id === selectedStudentId) {
+      window.handleToggleGoal = function(goalId) {
+        const student = getActiveStudent();
+        if (!student) return;
+
+        state.students = state.students.map(s => {
+          if (s.id === student.id) {
             const updatedGoals = s.goals.map(g => {
               if (g.id === goalId) {
                 const completed = !g.completed;
                 if (completed) {
-                  triggerToast(`🌟 Fantástico! Você realizou a meta: "${g.title}"! +40 XP e +3 Pontos!`);
+                  showToast('🌟 Fantástico! Você realizou a meta: "' + g.title + '"! +40 XP!');
                 }
                 return { ...g, completed };
               }
               return g;
             });
 
-            // Recompute XP/Points on toggle complete
             let xpEarned = 0;
-            let pointsEarned = 0;
             s.goals.forEach((g, i) => {
-              const prevCompleted = g.completed;
-              const nextCompleted = updatedGoals[i].completed;
-              if (!prevCompleted && nextCompleted) {
-                xpEarned += 40;
-                pointsEarned += 3;
-              } else if (prevCompleted && !nextCompleted) {
-                xpEarned -= 40;
-                pointsEarned -= 3;
-              }
+              if (!g.completed && updatedGoals[i].completed) xpEarned += 40;
+              else if (g.completed && !updatedGoals[i].completed) xpEarned -= 40;
             });
 
-            const newXp = Math.max(0, s.xp + xpEarned);
-            const newPoints = Math.max(0, s.points + pointsEarned);
-            const newLevel = Math.max(1, Math.floor(newXp / 100) + 1);
-
-            return { ...s, goals: updatedGoals, xp: newXp, points: newPoints, level: newLevel };
+            return { ...s, goals: updatedGoals, xp: Math.max(0, s.xp + xpEarned) };
           }
           return s;
-        }));
+        });
+
+        saveState();
+        render();
       };
 
-      const handleResetDemo = () => {
-        if (confirm('Deseja realmente apagar todos os dados e resetar a simulação?')) {
-          setStudents([]);
-          setStoryPosts([]);
-          setMessages([]);
-          localStorage.removeItem('classhero_students');
-          localStorage.removeItem('classhero_story');
-          localStorage.removeItem('classhero_messages');
-          setActiveTab('overview');
-          triggerToast('Dados apagados com sucesso!');
+      window.handleSendMessage = function(studentId, content, sender) {
+        const newMsg = {
+          id: 'msg-' + Date.now(),
+          sender: sender,
+          studentId: studentId,
+          content: content,
+          timestamp: 'Hoje, ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        };
+        state.messages.push(newMsg);
+        saveState();
+        render();
+      };
+
+      window.handleAddComment = function(postId, content, author) {
+        state.storyPosts = state.storyPosts.map(post => {
+          if (post.id === postId) {
+            return {
+              ...post,
+              comments: [...post.comments, { id: 'c-' + Date.now(), author: author, content: content, date: 'Agora mesmo' }]
+            };
+          }
+          return post;
+        });
+        saveState();
+        render();
+      };
+
+      window.handleLikePost = function(postId) {
+        state.storyPosts = state.storyPosts.map(p => 
+          p.id === postId ? { ...p, likes: p.likes + 1 } : p
+        );
+        saveState();
+        render();
+      };
+
+      window.handleDeletePost = function(postId) {
+        state.storyPosts = state.storyPosts.filter(p => p.id !== postId);
+        saveState();
+        showToast('Postagem removida do mural.');
+        render();
+      };
+
+      window.handleCreatePost = function(e) {
+        e.preventDefault();
+        const input = document.getElementById('newPostContent');
+        if (!input) return;
+        const content = input.value.trim();
+        if (!content) return;
+
+        const newPost = {
+          id: 'post-' + Date.now(),
+          author: 'Prof. Renato Mendes',
+          role: 'Professor',
+          content: content,
+          likes: 0,
+          date: 'Agora mesmo',
+          comments: []
+        };
+
+        state.storyPosts = [newPost, ...state.storyPosts];
+        input.value = '';
+        saveState();
+        showToast('Post publicado no mural da escola! 📝');
+        render();
+      };
+
+      window.handleResetDemo = function() {
+        if (confirm('Deseja realmente apagar todos os dados?')) {
+          state.students = [];
+          state.storyPosts = [];
+          state.messages = [];
+          state.activeTab = 'overview';
+          saveState();
+          showToast('Dados apagados com sucesso!');
+          render();
         }
       };
 
-      // Compute analytics numbers
-      const analytics = useMemo(() => {
-        const total = students.reduce((sum, curr) => sum + curr.points, 0);
-        const avg = students.length ? (total / students.length).toFixed(1) : 0;
-        const sorted = [...students].sort((a, b) => b.points - a.points);
-        return { total, avg, top: sorted[0] };
-      }, [students]);
+      // ============================================================
+      // FUNÇÕES DE NAVEGAÇÃO
+      // ============================================================
+      
+      window.setTab = function(tab) {
+        state.activeTab = tab;
+        render();
+      };
 
-      return (
-        <div className="min-h-screen pb-16 flex flex-col justify-between relative">
-          
-          {/* Toast Notification element */}
-          {toastMsg && (
-            <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-indigo-600 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-2 border border-indigo-400 animate-bounce">
-              <Icon name="sparkles" className="w-4 h-4 text-yellow-300" />
-              {toastMsg}
-            </div>
-          )}
+      window.toggleDarkMode = function() {
+        state.darkMode = !state.darkMode;
+        saveState();
+        render();
+      };
 
-          {/* Header Bar */}
-          <header className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 transition-colors">
-            <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-              
-              <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('overview')}>
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white shadow-md">
-                  <Icon name="graduation-cap" className="w-5 h-5" />
-                </div>
+      window.setSelectedStudent = function(id) {
+        state.selectedStudentId = id;
+        render();
+      };
+
+      window.setTeacherTab = function(tab) {
+        state.teacherTab = tab;
+        render();
+      };
+
+      window.setParentTab = function(tab) {
+        state.parentTab = tab;
+        render();
+      };
+
+      // ============================================================
+      // FUNÇÕES DE MODAL
+      // ============================================================
+      
+      window.openAddStudentModal = function() {
+        state._tempAvatar = getRandomAvatar();
+        state.showAddStudentModal = true;
+        render();
+      };
+
+      window.closeAddStudentModal = function() {
+        state.showAddStudentModal = false;
+        state._tempAvatar = null;
+        render();
+      };
+
+      window.randomizeAvatar = function() {
+        state._tempAvatar = getRandomAvatar();
+        render();
+      };
+
+      window.setTempAvatarColor = function(color) {
+        if (!state._tempAvatar) state._tempAvatar = getRandomAvatar();
+        state._tempAvatar.color = color;
+        render();
+      };
+
+      window.updateTempAvatar = function(key, value) {
+        if (!state._tempAvatar) state._tempAvatar = getRandomAvatar();
+        state._tempAvatar[key] = value;
+        render();
+      };
+
+      window.handleAddStudentFromForm = function(e) {
+        e.preventDefault();
+        const nameInput = document.getElementById('studentName');
+        const parentInput = document.getElementById('parentName');
+        
+        if (!nameInput || !parentInput) return;
+        
+        const name = nameInput.value.trim();
+        const parentName = parentInput.value.trim();
+        
+        if (!name || !parentName) {
+          showToast('Preencha o nome do aluno e do responsável!');
+          return;
+        }
+
+        const newStudent = {
+          id: 'st-' + Date.now(),
+          name: name,
+          parentName: parentName,
+          points: 10,
+          level: 1,
+          xp: 0,
+          avatar: state._tempAvatar || getRandomAvatar(),
+          badges: ['Recém-Chegado ✨'],
+          goals: [
+            { id: 'g-' + Date.now() + '-1', title: 'Participar ativamente das aulas', category: 'behavior', completed: false },
+            { id: 'g-' + Date.now() + '-2', title: 'Ler 15 minutos hoje', category: 'academic', completed: false },
+            { id: 'g-' + Date.now() + '-3', title: 'Ajudar um amigo na tarefa', category: 'social', completed: false }
+          ]
+        };
+
+        window.handleAddStudent(newStudent);
+      };
+
+      window.openPointModal = function(studentId) {
+        const student = state.students.find(s => s.id === studentId);
+        state.selectedPointStudent = student || null;
+        state.showPointModal = true;
+        render();
+      };
+
+      window.closePointModal = function() {
+        state.showPointModal = false;
+        state.selectedPointStudent = null;
+        render();
+      };
+
+      window.handleGivePointsFromModal = function(categoryId) {
+        const category = POINT_CATEGORIES.find(c => c.id === categoryId);
+        if (category) window.handleGivePoints(category);
+      };
+
+      window.handleCommentSubmit = function(postId, e) {
+        e.preventDefault();
+        const input = document.getElementById('comment-' + postId);
+        if (!input) return;
+        const content = input.value.trim();
+        if (!content) return;
+        
+        const active = getActiveStudent();
+        const author = state.activeTab === 'teacher' ? 'Prof. Renato Mendes' : (active?.parentName || 'Responsável');
+        window.handleAddComment(postId, content, author);
+        input.value = '';
+      };
+
+      window.handleSendMessageFromChat = function(e, studentId) {
+        e.preventDefault();
+        const input = document.getElementById('chatInput');
+        if (!input) return;
+        const content = input.value.trim();
+        if (!content) return;
+        
+        const sender = state.activeTab === 'teacher' ? 'teacher' : 'parent';
+        window.handleSendMessage(studentId, content, sender);
+        input.value = '';
+      };
+
+      window.updateAvatarColor = function(studentId, color) {
+        state.students = state.students.map(s => {
+          if (s.id === studentId) {
+            return { ...s, avatar: { ...s.avatar, color: color } };
+          }
+          return s;
+        });
+        saveState();
+        render();
+      };
+
+      window.updateAvatarProp = function(studentId, key, value) {
+        state.students = state.students.map(s => {
+          if (s.id === studentId) {
+            return { ...s, avatar: { ...s.avatar, [key]: value } };
+          }
+          return s;
+        });
+        saveState();
+        render();
+      };
+
+      // ============================================================
+      // RENDERIZAÇÃO
+      // ============================================================
+      
+      function render() {
+        const app = document.getElementById('app');
+        if (!app) return;
+        
+        // Aplicar dark mode
+        if (state.darkMode) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+
+        let html = '';
+
+        // Toast
+        if (state.toastMsg) {
+          html += '<div class="toast show">✨ ' + state.toastMsg + '</div>';
+        }
+
+        // Header
+        html += `
+          <header class="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-100 dark:border-slate-800">
+            <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+              <div class="flex items-center gap-3 cursor-pointer" onclick="setTab('overview')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center text-white shadow-md text-xl">🎓</div>
                 <div>
-                  <h1 className="font-extrabold text-base tracking-tight flex items-center gap-1">
-                    ClassHero <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 px-2 py-0.5 rounded-full uppercase border">Edu</span>
+                  <h1 class="font-extrabold text-base tracking-tight flex items-center gap-1">
+                    ClassHero <span class="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-700 px-2 py-0.5 rounded-full uppercase border">Edu</span>
                   </h1>
-                  <span className="text-[9px] text-slate-400 block -mt-1 font-semibold uppercase tracking-widest">Ano Letivo 2026</span>
+                  <span class="text-[9px] text-slate-400 block -mt-1 font-semibold uppercase tracking-widest">Ano Letivo 2026</span>
                 </div>
               </div>
-
-              {/* Desktop Nav */}
-              <nav className="hidden md:flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border text-xs font-bold space-x-1">
-                <button onClick={() => setActiveTab('overview')} className={`px-3 py-1.5 rounded-lg transition ${activeTab === 'overview' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Descrição</button>
-                <button onClick={() => setActiveTab('teacher')} className={`px-3 py-1.5 rounded-lg transition ${activeTab === 'teacher' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Professores</button>
-                <button onClick={() => setActiveTab('parent')} className={`px-3 py-1.5 rounded-lg transition ${activeTab === 'parent' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Famílias</button>
-                <button onClick={() => setActiveTab('student')} className={`px-3 py-1.5 rounded-lg transition ${activeTab === 'student' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>Alunos</button>
+              
+              <nav class="hidden md:flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border text-xs font-bold space-x-1">
+                <button onclick="setTab('overview')" class="px-3 py-1.5 rounded-lg transition ${state.activeTab === 'overview' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">Descrição</button>
+                <button onclick="setTab('teacher')" class="px-3 py-1.5 rounded-lg transition ${state.activeTab === 'teacher' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">Professores</button>
+                <button onclick="setTab('parent')" class="px-3 py-1.5 rounded-lg transition ${state.activeTab === 'parent' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">Famílias</button>
+                <button onclick="setTab('student')" class="px-3 py-1.5 rounded-lg transition ${state.activeTab === 'student' ? 'bg-white dark:bg-slate-900 text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'}">Alunos</button>
               </nav>
-
-              <div className="flex items-center gap-2">
-                <button onClick={handleResetDemo} className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider text-slate-400 hover:text-red-500 py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Resetar Tudo</button>
-                <button onClick={() => setDarkMode(!darkMode)} className="p-2 text-slate-400 hover:text-indigo-500 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                  {darkMode ? <Icon name="sun" className="text-yellow-400 w-4.5 h-4.5" /> : <Icon name="moon" className="text-slate-600 w-4.5 h-4.5" />}
+              
+              <div class="flex items-center gap-2">
+                <button onclick="handleResetDemo()" class="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider text-slate-400 hover:text-red-500 py-1 px-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Resetar</button>
+                <button onclick="toggleDarkMode()" class="p-2 text-slate-400 hover:text-indigo-500 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                  ${state.darkMode ? '☀️' : '🌙'}
                 </button>
               </div>
             </div>
           </header>
+        `;
 
-          {/* Mobile role navigation panel */}
-          <div className="md:hidden sticky top-16 z-30 bg-indigo-55 bg-indigo-50/95 dark:bg-indigo-950/90 backdrop-blur px-4 py-2 flex gap-1 overflow-x-auto border-b border-slate-200/40">
-            <button onClick={() => setActiveTab('overview')} className={`flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${activeTab === 'overview' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}`}>Descrição</button>
-            <button onClick={() => setActiveTab('teacher')} className={`flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${activeTab === 'teacher' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}`}>Professor</button>
-            <button onClick={() => setActiveTab('parent')} className={`flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${activeTab === 'parent' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}`}>Famílias</button>
-            <button onClick={() => setActiveTab('student')} className={`flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${activeTab === 'student' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}`}>Aluno</button>
+        // Mobile Nav
+        html += `
+          <div class="md:hidden sticky top-16 z-30 bg-indigo-50/95 dark:bg-indigo-950/90 backdrop-blur px-4 py-2 flex gap-1 overflow-x-auto border-b border-slate-200/40">
+            <button onclick="setTab('overview')" class="flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${state.activeTab === 'overview' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}">Descrição</button>
+            <button onclick="setTab('teacher')" class="flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${state.activeTab === 'teacher' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}">Professor</button>
+            <button onclick="setTab('parent')" class="flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${state.activeTab === 'parent' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}">Famílias</button>
+            <button onclick="setTab('student')" class="flex-none text-[10px] font-extrabold px-3 py-1 rounded-lg ${state.activeTab === 'student' ? 'bg-indigo-600 text-white' : 'text-indigo-700'}">Aluno</button>
           </div>
+        `;
 
-          {/* Main content body container */}
-          <main className="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">
-            
-            {/* Overview / Descrition */}
-            {activeTab === 'overview' && <OverviewSection onStart={(role) => setActiveTab(role)} />}
+        // Main Content
+        html += '<main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full">';
 
-            {/* If not overview and there are no registered students: show onboarding register panel */}
-            {activeTab !== 'overview' && students.length === 0 && (
-              <div className="max-w-3xl mx-auto bg-white dark:bg-slate-900 border p-6 md:p-10 rounded-3xl shadow-xl space-y-6 text-center">
-                <div className="p-3 bg-indigo-50 dark:bg-indigo-950/60 rounded-full w-14 h-14 flex items-center justify-center mx-auto text-indigo-600">
-                  <Icon name="sparkles" className="w-8 h-8 animate-pulse" />
-                </div>
-                <div>
-                  <h2 className="text-xl md:text-2xl font-black">Nenhum Monstrinho Cadastrado!</h2>
-                  <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">Para iniciar a simulação gamificada de recompensas e canais do ClassHero, crie o primeiro perfil do aluno de teste de forma lúdica!</p>
-                </div>
-                <button onClick={() => setShowAddStudentModal(true)} className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-lg shadow-indigo-500/20 mx-auto block transition-transform hover:scale-105">
-                  + Criar Primeiro Perfil e Entrar
-                </button>
-              </div>
-            )}
-
-            {/* TEACHER DASHBOARD */}
-            {activeTab === 'teacher' && students.length > 0 && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
-                
-                {/* Header info */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
-                  <div>
-                    <span className="bg-indigo-100 dark:bg-indigo-950 text-indigo-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Sala de Aula Ativa</span>
-                    <h2 className="text-xl sm:text-2xl font-black mt-1">Sala de Aula - Prof. Renato Mendes</h2>
-                  </div>
-                  <button onClick={() => setShowAddStudentModal(true)} className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1">
-                    <Icon name="user-plus" className="w-3.5 h-3.5" /> Adicionar Aluno
-                  </button>
-                </div>
-
-                {/* Dashboard Tabs selector */}
-                <div className="flex border-b pb-px gap-2 overflow-x-auto text-xs font-bold">
-                  <button onClick={() => setTeacherTab('students')} className={`pb-2 px-3 border-b-2 transition ${teacherTab === 'students' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}`}>Alunos ({students.length})</button>
-                  <button onClick={() => setTeacherTab('story')} className={`pb-2 px-3 border-b-2 transition ${teacherTab === 'story' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}`}>Mural Class Story</button>
-                  <button onClick={() => setTeacherTab('messages')} className={`pb-2 px-3 border-b-2 transition ${teacherTab === 'messages' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}`}>Mensagens Familiares</button>
-                  <button onClick={() => setTeacherTab('analytics')} className={`pb-2 px-3 border-b-2 transition ${teacherTab === 'analytics' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}`}>Analytics</button>
-                </div>
-
-                {/* Sub-tab 1: Alunos grid */}
-                {teacherTab === 'students' && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                    {students.map(s => (
-                      <div key={s.id} onClick={() => { setSelectedPointStudent(s); setShowPointModal(true); }} className="cursor-pointer bg-white dark:bg-slate-900 border rounded-2xl p-4 flex flex-col items-center justify-between text-center shadow-sm hover:shadow-md transition relative group">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (confirm(`Remover aluno ${s.name}?`)) setStudents(prev => prev.filter(x => x.id !== s.id));
-                          }}
-                          className="absolute top-2 right-2 p-1 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg opacity-0 group-hover:opacity-100 transition"
-                        >
-                          <Icon name="trash-2" className="w-3 h-3" />
-                        </button>
-                        <div className="relative">
-                          <MonsterSvg config={s.avatar} size={70} />
-                          <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">{s.level}</span>
-                        </div>
-                        <div className="mt-2.5">
-                          <h4 className="font-extrabold text-xs text-slate-800 dark:text-slate-100">{s.name}</h4>
-                          <span className="text-[9px] text-slate-400 block mt-0.5">Resp: {s.parentName}</span>
-                        </div>
-                        <div className="mt-2 text-[10px] font-bold bg-slate-50 dark:bg-slate-950 px-2.5 py-1 rounded-full border">
-                          {s.points >= 0 ? `+${s.points}` : s.points} Pts
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Sub-tab 2: Class Story manager */}
-                {teacherTab === 'story' && (
-                  <div className="grid md:grid-cols-12 gap-6 items-start">
-                    <form onSubmit={handleCreatePost} className="md:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-3.5">
-                      <span className="text-xs font-bold text-slate-400 block uppercase">Publicar no Mural</span>
-                      <textarea value={newPostContent} onChange={e => setNewPostContent(e.target.value)} placeholder="O que a turma está aprendendo hoje de legal?..." className="w-full h-24 bg-slate-50 dark:bg-slate-950 border rounded-xl p-3 text-xs text-slate-700 dark:text-slate-300" />
-                      <button type="submit" className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm">Compartilhar no Mural</button>
-                    </form>
-                    <div className="md:col-span-8">
-                      <ClassStoryFeed storyPosts={storyPosts} onLike={handleLikePost} onDelete={handleDeletePost} onComment={handleAddComment} userRole="teacher" />
-                    </div>
-                  </div>
-                )}
-
-                {/* Sub-tab 3: Private Messages */}
-                {teacherTab === 'messages' && (
-                  <div className="grid md:grid-cols-12 border rounded-2xl bg-white dark:bg-slate-900 overflow-hidden min-h-[350px]">
-                    <div className="md:col-span-4 bg-slate-50/50 dark:bg-slate-950/20 border-r p-4 space-y-2">
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase mb-1">Canais Familiares</span>
-                      {students.map(s => (
-                        <button key={s.id} onClick={() => setSelectedStudentId(s.id)} className={`w-full text-left p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition ${s.id === selectedStudentId ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-100'}`}>
-                          <MonsterSvg config={s.avatar} size={25} />
-                          <div>
-                            <span className="block leading-tight">{s.parentName}</span>
-                            <span className="text-[9px] text-slate-400">Responsável de {s.name.split(' ')[0]}</span>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="md:col-span-8 p-4 flex flex-col justify-between">
-                      <div className="border-b pb-2 mb-3 flex items-center gap-2">
-                        <MonsterSvg config={activeStudent.avatar} size={30} />
-                        <div>
-                          <h4 className="text-xs font-bold">Conversando com {activeStudent.parentName}</h4>
-                          <p className="text-[9px] text-slate-400">Mensagens sobre o progresso de {activeStudent.name}</p>
-                        </div>
-                      </div>
-                      <ChatBox messages={messages} activeStudentId={activeStudent.id} student={activeStudent} onSend={handleSendMessage} senderRole="teacher" />
-                    </div>
-                  </div>
-                )}
-
-                {/* Sub-tab 4: Analytics */}
-                {teacherTab === 'analytics' && (
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
-                      <div className="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">PONTOS DE ATITUDE CLASSE</span>
-                        <h4 className="text-2xl font-black text-indigo-600 mt-1">{analytics.total} Pts</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Total de pontos positivos na classe</p>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">MÉDIA DE DESENVOLVIMENTO</span>
-                        <h4 className="text-2xl font-black text-emerald-600 mt-1">{analytics.avg} Pts</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Consistência comportamental</p>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">ALUNO DESTAQUE DA CLASSE</span>
-                        <h4 className="text-2xl font-black text-amber-500 mt-1">{analytics.top ? analytics.top.name : 'Vazio'}</h4>
-                        <p className="text-[10px] text-slate-400 mt-0.5">Esforço positivo constante</p>
-                      </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-3">
-                      <span className="text-xs font-bold block">Participação Semanal por Categoria</span>
-                      <div className="space-y-3">
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300"><span>Participação Ativa</span> <span>45%</span></div>
-                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden"><div className="bg-indigo-500 h-full rounded-full" style={{ width: '45%' }} /></div>
-                        </div>
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300"><span>Trabalho em Equipe</span> <span>30%</span></div>
-                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden"><div className="bg-emerald-500 h-full rounded-full" style={{ width: '30%' }} /></div>
-                        </div>
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-300"><span>Super Persistência</span> <span>25%</span></div>
-                          <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden"><div className="bg-amber-500 h-full rounded-full" style={{ width: '25%' }} /></div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* PARENT DASHBOARD */}
-            {activeTab === 'parent' && students.length > 0 && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
-                
-                {/* Header Switcher */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
-                  <div>
-                    <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Painel do Responsável</span>
-                    <h2 className="text-xl sm:text-2xl font-black mt-1">Olá, {activeStudent.parentName}!</h2>
-                  </div>
-                  
-                  {/* Children Select list */}
-                  <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border p-1.5 rounded-2xl shadow-sm">
-                    <span className="text-[10px] font-bold text-slate-400 px-2 uppercase">FILHO(A):</span>
-                    {students.map(s => (
-                      <button key={s.id} onClick={() => setSelectedStudentId(s.id)} className={`text-xs font-bold px-2.5 py-1.5 rounded-xl transition ${s.id === selectedStudentId ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
-                        {s.name.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid lg:grid-cols-12 gap-6 items-start">
-                  
-                  {/* Left Side: Child stats card */}
-                  <div className="lg:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-6 text-center">
-                    <div className="relative inline-block">
-                      <MonsterSvg config={activeStudent.avatar} size={110} />
-                      <span className="absolute bottom-1 right-1 bg-emerald-600 text-white font-black w-6.5 h-6.5 rounded-full flex items-center justify-center border-2 border-white text-xs">{activeStudent.level}</span>
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-base">{activeStudent.name}</h3>
-                      <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-0.5">Estudante ClassHero</p>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[10px] font-bold text-slate-400"><span>Progresso de Level</span> <span>{activeStudent.xp % 100}/100 XP</span></div>
-                      <div className="w-full bg-slate-100 dark:bg-slate-950 h-2 rounded-full overflow-hidden"><div className="bg-emerald-500 h-full rounded-full transition-all" style={{ width: `${activeStudent.xp % 100}%` }} /></div>
-                    </div>
-
-                    <div className="bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-2xl border flex items-center justify-center gap-1.5">
-                      <Icon name="award" className="w-4 h-4 text-emerald-600" />
-                      <span className="text-sm font-black text-emerald-700 dark:text-emerald-400">{activeStudent.points} Pontos Acumulados</span>
-                    </div>
-
-                    {/* Medal list */}
-                    <div className="space-y-2 border-t pt-4 text-left">
-                      <span className="text-[10px] font-black uppercase text-slate-400 block tracking-widest">🏆 MEDALHAS DE CONQUISTA</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {activeStudent.badges.map(b => (
-                          <span key={b} className="text-[9px] font-bold px-2 py-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-amber-700 dark:text-amber-400 rounded-lg">{b}</span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Goals List */}
-                    <div className="space-y-2 border-t pt-4 text-left">
-                      <span className="text-[10px] font-black uppercase text-slate-400 block tracking-widest">📚 METAS INDIVIDUAIS</span>
-                      <div className="space-y-2">
-                        {activeStudent.goals.map(g => (
-                          <div key={g.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-[10px] font-bold">
-                            <span className={g.completed ? 'line-through text-slate-400' : ''}>{g.title}</span>
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] ${g.completed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}`}>{g.completed ? 'Concluída' : 'Ativa'}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Side tabs */}
-                  <div className="lg:col-span-8 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-4">
-                    <div className="flex border-b pb-px gap-4 text-xs font-bold">
-                      <button onClick={() => setParentTab('overview')} className={`pb-2 px-1 border-b-2 transition ${parentTab === 'overview' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}`}>Relatório de Atividades</button>
-                      <button onClick={() => setParentTab('story')} className={`pb-2 px-1 border-b-2 transition ${parentTab === 'story' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}`}>Mural da Escola</button>
-                      <button onClick={() => setParentTab('chat')} className={`pb-2 px-1 border-b-2 transition ${parentTab === 'chat' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}`}>Falar com Professor</button>
-                    </div>
-
-                    {/* Tab contents */}
-                    <div className="pt-2">
-                      {parentTab === 'overview' && (
-                        <div className="space-y-4">
-                          <div className="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border flex items-start gap-3">
-                            <Icon name="info" className="w-5 h-5 text-indigo-500 mt-0.5 flex-none" />
-                            <div className="text-xs space-y-1.5">
-                              <h4 className="font-extrabold">Como funciona o monitoramento diário?</h4>
-                              <p className="text-slate-500 leading-relaxed">Este painel reflete em tempo real os feedbacks de comportamento emitidos pelo Prof. Renato Mendes na escola de forma positiva. Fomente essas conquistas em casa!</p>
-                            </div>
-                          </div>
-                          <div className="grid sm:grid-cols-2 gap-4">
-                            <div className="border p-4 rounded-xl space-y-2 text-xs">
-                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Aproveitamento</span>
-                              <h5 className="font-bold text-emerald-600 text-sm">Comportamento Exemplar</h5>
-                              <p className="text-slate-500">Nenhum feedback de atenção registrado nesta semana. Continue estimulando o foco!</p>
-                            </div>
-                            <div className="border p-4 rounded-xl space-y-2 text-xs">
-                              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Engajamento Escolar</span>
-                              <h5 className="font-bold text-indigo-600 text-sm">Próximos Passos</h5>
-                              <p className="text-slate-500">Incentive {activeStudent.name.split(' ')[0]} a concluir as tarefas de leitura de 15 minutos em casa para atingir as metas pendentes!</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {parentTab === 'story' && (
-                        <ClassStoryFeed storyPosts={storyPosts} onLike={handleLikePost} onDelete={handleDeletePost} onComment={handleAddComment} userRole="parent" parentName={activeStudent.parentName} />
-                      )}
-
-                      {parentTab === 'chat' && (
-                        <ChatBox messages={messages} activeStudentId={activeStudent.id} student={activeStudent} onSend={handleSendMessage} senderRole="parent" />
-                      )}
-                    </div>
-                  </div>
+        if (state.activeTab === 'overview') {
+          html += `
+            <div class="space-y-12 max-w-5xl mx-auto py-4">
+              <div class="text-center space-y-6 bg-gradient-to-tr from-indigo-50/50 via-sky-50/40 to-emerald-50/50 dark:from-indigo-950/20 dark:via-slate-900/60 dark:to-emerald-950/20 border border-slate-100 dark:border-slate-800/60 p-8 md:p-12 rounded-3xl shadow-xl relative overflow-hidden">
+                <div class="absolute top-4 right-4 bg-amber-400 text-amber-950 text-[10px] font-black px-3 py-1 rounded-full flex items-center gap-1">✨ Estilo ClassDojo</div>
+                <h1 class="text-3xl md:text-5xl font-black tracking-tight leading-tight">
+                  Aproximando Escolas e Famílias com <span class="text-indigo-600 dark:text-indigo-400">Mascotes Gamificados</span>!
+                </h1>
+                <p class="text-sm md:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
+                  O ClassHero transforma o desenvolvimento comportamental e socioemocional das crianças em uma jornada divertida. Conecte professores, alunos e famílias de forma acolhedora.
+                </p>
+                <div class="flex flex-wrap justify-center gap-3.5 pt-2">
+                  <button onclick="setTab('teacher')" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">👨‍🏫 Professor</button>
+                  <button onclick="setTab('parent')" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">❤️ Responsáveis</button>
+                  <button onclick="setTab('student')" class="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 text-xs">✨ Alunos</button>
                 </div>
               </div>
-            )}
-
-            {/* STUDENT DASHBOARD */}
-            {activeTab === 'student' && students.length > 0 && (
-              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
-                
-                {/* Header Switcher */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
-                  <div>
-                    <span className="bg-amber-100 dark:bg-amber-950 text-amber-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Aventura Espacial Estudante</span>
-                    <h2 className="text-xl sm:text-2xl font-black mt-1">Sua Jornada Escolar ClassHero!</h2>
-                  </div>
-
-                  {/* Choose who you are */}
-                  <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border p-1.5 rounded-2xl shadow-sm">
-                    <span className="text-[10px] font-bold text-slate-400 px-2 uppercase">QUEM É VOCÊ?</span>
-                    {students.map(s => (
-                      <button key={s.id} onClick={() => setSelectedStudentId(s.id)} className={`text-xs font-bold px-2.5 py-1.5 rounded-xl transition ${s.id === selectedStudentId ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
-                        {s.name.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
+              
+              <div class="grid md:grid-cols-3 gap-6">
+                <div class="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
+                  <div class="text-3xl">🏆</div>
+                  <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-base">Gamificação e Recompensas</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Atribua pontos positivos por atitudes exemplares, trabalho em equipe e dedicação.</p>
                 </div>
-
-                <div className="grid lg:grid-cols-12 gap-6 items-start">
-                  
-                  {/* Left Side child avatar widget */}
-                  <div className="lg:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl text-center space-y-5">
-                    <div className="relative inline-block bg-gradient-to-tr from-amber-500/10 to-indigo-500/10 p-4 rounded-3xl border w-full">
-                      <MonsterSvg config={activeStudent.avatar} size={130} />
-                      <div className="absolute -bottom-2 right-1/2 translate-x-1/2 bg-amber-500 text-white font-black text-xs px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 border-2 border-white">
-                        <Icon name="crown" className="w-3.5 h-3.5" /> Nível {activeStudent.level}
-                      </div>
+                <div class="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
+                  <div class="text-3xl">💬</div>
+                  <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-base">Diálogo Fluido com Pais</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Compartilhe fotos e avisos no Mural Escolar seguro e converse diretamente.</p>
+                </div>
+                <div class="bg-white dark:bg-slate-900 border p-6 rounded-2xl shadow-sm space-y-3">
+                  <div class="text-3xl">📚</div>
+                  <h3 class="font-extrabold text-slate-800 dark:text-slate-100 text-base">Metas e Evolução</h3>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">As crianças customizam seus monstrinhos e completam missões lúdicas diárias.</p>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (state.students.length === 0) {
+          html += `
+            <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 border p-6 md:p-10 rounded-3xl shadow-xl space-y-6 text-center">
+              <div class="text-5xl">✨</div>
+              <div>
+                <h2 class="text-xl md:text-2xl font-black">Nenhum Monstrinho Cadastrado!</h2>
+                <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">Para iniciar a simulação gamificada, crie o primeiro perfil do aluno!</p>
+              </div>
+              <button onclick="openAddStudentModal()" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-lg shadow-indigo-500/20 mx-auto block transition-transform hover:scale-105">
+                + Criar Primeiro Perfil
+              </button>
+            </div>
+          `;
+        } else if (state.activeTab === 'teacher') {
+          const students = state.students;
+          const active = getActiveStudent();
+          
+          let tabContent = '';
+          
+          if (state.teacherTab === 'students') {
+            tabContent = `
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                ${students.map(s => `
+                  <div onclick="openPointModal('${s.id}')" class="cursor-pointer bg-white dark:bg-slate-900 border rounded-2xl p-4 flex flex-col items-center justify-between text-center shadow-sm hover:shadow-md transition relative group">
+                    <button onclick="event.stopPropagation(); handleDeleteStudent('${s.id}')" class="absolute top-2 right-2 p-1 bg-red-50 hover:bg-red-100 text-red-500 rounded-lg opacity-0 group-hover:opacity-100 transition">🗑️</button>
+                    <div class="relative">
+                      ${renderMonsterSvg(s.avatar, 70)}
+                      <span class="absolute -top-1 -right-1 bg-indigo-600 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-white">${s.level}</span>
                     </div>
-
-                    <div>
-                      <h3 className="font-extrabold text-base">{activeStudent.name}</h3>
-                      <p className="text-[10px] text-slate-400 font-mono mt-0.5">ESTRELA DA CLASSE CADETE</p>
+                    <div class="mt-2.5">
+                      <h4 class="font-extrabold text-xs text-slate-800 dark:text-slate-100">${s.name}</h4>
+                      <span class="text-[9px] text-slate-400 block mt-0.5">Resp: ${s.parentName}</span>
                     </div>
-
-                    <div className="space-y-1 text-left px-1">
-                      <div className="flex justify-between text-[10px] font-bold text-slate-400"><span>XP TOTAL: {activeStudent.xp}</span> <span>{activeStudent.xp % 100}/100 XP</span></div>
-                      <div className="w-full bg-slate-100 dark:bg-slate-950 h-2.5 rounded-full overflow-hidden"><div className="bg-gradient-to-r from-amber-400 to-indigo-500 h-full rounded-full transition-all duration-300" style={{ width: `${activeStudent.xp % 100}%` }} /></div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs font-bold">
-                      <div className="bg-slate-50 dark:bg-slate-950 border p-3 rounded-xl">
-                        <Icon name="award" className="w-4 h-4 text-amber-500 mx-auto mb-1" />
-                        <span className="text-slate-800 dark:text-slate-100 block text-sm font-black">{activeStudent.points}</span>
-                        <span className="text-[9px] text-slate-400">PONTOS</span>
-                      </div>
-                      <div className="bg-slate-50 dark:bg-slate-950 border p-3 rounded-xl">
-                        <Icon name="trophy" className="w-4 h-4 text-indigo-500 mx-auto mb-1" />
-                        <span className="text-slate-800 dark:text-slate-100 block text-sm font-black">{activeStudent.badges.length}</span>
-                        <span className="text-[9px] text-slate-400">MEDALHAS</span>
-                      </div>
-                    </div>
+                    <div class="mt-2 text-[10px] font-bold bg-slate-50 dark:bg-slate-950 px-2.5 py-1 rounded-full border">${s.points >= 0 ? '+' : ''}${s.points} Pts</div>
                   </div>
-
-                  {/* Right Side: Customize avatar & Quests Board */}
-                  <div className="lg:col-span-8 space-y-6">
-                    {/* Quests board */}
-                    <div className="bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-4">
+                `).join('')}
+              </div>
+            `;
+          } else if (state.teacherTab === 'story') {
+            tabContent = `
+              <div class="grid md:grid-cols-12 gap-6 items-start">
+                <form onsubmit="handleCreatePost(event)" class="md:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-3.5">
+                  <span class="text-xs font-bold text-slate-400 block uppercase">Publicar no Mural</span>
+                  <textarea id="newPostContent" class="w-full h-24 bg-slate-50 dark:bg-slate-950 border rounded-xl p-3 text-xs text-slate-700 dark:text-slate-300" placeholder="O que a turma está aprendendo hoje?..." required></textarea>
+                  <button type="submit" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm">Compartilhar</button>
+                </form>
+                <div class="md:col-span-8">
+                  ${renderStoryFeed()}
+                </div>
+              </div>
+            `;
+          } else if (state.teacherTab === 'messages') {
+            tabContent = `
+              <div class="grid md:grid-cols-12 border rounded-2xl bg-white dark:bg-slate-900 overflow-hidden min-h-[350px]">
+                <div class="md:col-span-4 bg-slate-50/50 dark:bg-slate-950/20 border-r p-4 space-y-2">
+                  <span class="text-[10px] font-bold text-slate-400 block uppercase mb-1">Canais Familiares</span>
+                  ${students.map(s => `
+                    <button onclick="setSelectedStudent('${s.id}')" class="w-full text-left p-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition ${s.id === state.selectedStudentId ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-100'}">
+                      ${renderMonsterSvg(s.avatar, 25)}
                       <div>
-                        <h4 className="font-extrabold text-slate-800 dark:text-slate-100 text-xs sm:text-sm flex items-center gap-1.5"><Icon name="target" className="w-4 h-4 text-amber-500 animate-spin" /> Suas Missões Escolares Ativas</h4>
-                        <p className="text-[11px] text-slate-400">Complete e clique nas suas tarefas diárias para ganhar XP e crescer seu mascote!</p>
+                        <span class="block leading-tight">${s.parentName}</span>
+                        <span class="text-[9px] text-slate-400">Responsável de ${s.name.split(' ')[0]}</span>
                       </div>
+                    </button>
+                  `).join('')}
+                </div>
+                <div class="md:col-span-8 p-4 flex flex-col justify-between">
+                  <div class="border-b pb-2 mb-3 flex items-center gap-2">
+                    ${active ? renderMonsterSvg(active.avatar, 30) : ''}
+                    <div>
+                      <h4 class="text-xs font-bold">Conversando com ${active?.parentName || ''}</h4>
+                      <p class="text-[9px] text-slate-400">Mensagens sobre o progresso de ${active?.name || ''}</p>
+                    </div>
+                  </div>
+                  ${active ? renderChatBox(active.id) : ''}
+                </div>
+              </div>
+            `;
+          } else if (state.teacherTab === 'analytics') {
+            const total = students.reduce((sum, s) => sum + s.points, 0);
+            const avg = students.length ? (total / students.length).toFixed(1) : 0;
+            const top = [...students].sort((a, b) => b.points - a.points)[0];
+            
+            tabContent = `
+              <div class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                  <div class="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">PONTOS TOTAIS</span>
+                    <h4 class="text-2xl font-black text-indigo-600 mt-1">${total} Pts</h4>
+                  </div>
+                  <div class="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">MÉDIA</span>
+                    <h4 class="text-2xl font-black text-emerald-600 mt-1">${avg} Pts</h4>
+                  </div>
+                  <div class="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
+                    <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">DESTAQUE</span>
+                    <h4 class="text-2xl font-black text-amber-500 mt-1">${top?.name || 'Vazio'}</h4>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
 
-                      <div className="space-y-2">
-                        {activeStudent.goals.map(goal => (
-                          <button
-                            key={goal.id}
-                            onClick={() => handleToggleGoal(goal.id)}
-                            className={`w-full flex items-center justify-between p-3.5 rounded-2xl border text-left text-xs transition ${
-                              goal.completed 
-                                ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-slate-400' 
-                                : 'bg-slate-50 hover:bg-slate-100 border-slate-100 dark:bg-slate-950 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              {goal.completed ? <Icon name="check-circle-2" className="w-5 h-5 text-emerald-600" /> : <Icon name="circle" className="w-5 h-5 text-slate-300" />}
+          html += `
+            <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+                <div>
+                  <span class="bg-indigo-100 dark:bg-indigo-950 text-indigo-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Sala de Aula Ativa</span>
+                  <h2 class="text-xl sm:text-2xl font-black mt-1">Sala de Aula - Prof. Renato Mendes</h2>
+                </div>
+                <button onclick="openAddStudentModal()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1">➕ Adicionar Aluno</button>
+              </div>
+              
+              <div class="flex border-b pb-px gap-2 overflow-x-auto text-xs font-bold">
+                <button onclick="setTeacherTab('students')" class="pb-2 px-3 border-b-2 transition ${state.teacherTab === 'students' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}">Alunos (${students.length})</button>
+                <button onclick="setTeacherTab('story')" class="pb-2 px-3 border-b-2 transition ${state.teacherTab === 'story' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}">Mural</button>
+                <button onclick="setTeacherTab('messages')" class="pb-2 px-3 border-b-2 transition ${state.teacherTab === 'messages' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}">Mensagens</button>
+                <button onclick="setTeacherTab('analytics')" class="pb-2 px-3 border-b-2 transition ${state.teacherTab === 'analytics' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-400'}">Analytics</button>
+              </div>
+              
+              ${tabContent}
+            </div>
+          `;
+        } else if (state.activeTab === 'parent') {
+          const active = getActiveStudent();
+          if (active) {
+            html += `
+              <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+                  <div>
+                    <span class="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Painel do Responsável</span>
+                    <h2 class="text-xl sm:text-2xl font-black mt-1">Olá, ${active.parentName}</h2>
+                  </div>
+                  <div class="flex items-center gap-2 bg-white dark:bg-slate-900 border p-1.5 rounded-2xl shadow-sm">
+                    <span class="text-[10px] font-bold text-slate-400 px-2 uppercase">FILHO(A):</span>
+                    ${state.students.map(s => `
+                      <button onclick="setSelectedStudent('${s.id}')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl transition ${s.id === state.selectedStudentId ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+                        ${s.name.split(' ')[0]}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+                
+                <div class="grid lg:grid-cols-12 gap-6 items-start">
+                  <div class="lg:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-6 text-center">
+                    <div class="relative inline-block">
+                      ${renderMonsterSvg(active.avatar, 110)}
+                      <span class="absolute bottom-1 right-1 bg-emerald-600 text-white font-black w-6.5 h-6.5 rounded-full flex items-center justify-center border-2 border-white text-xs">${active.level}</span>
+                    </div>
+                    <div>
+                      <h3 class="font-extrabold text-base">${active.name}</h3>
+                      <p class="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-0.5">Estudante ClassHero</p>
+                    </div>
+                    <div class="space-y-1">
+                      <div class="flex justify-between text-[10px] font-bold text-slate-400">
+                        <span>Progresso</span>
+                        <span>${active.xp % 100}/100 XP</span>
+                      </div>
+                      <div class="w-full bg-slate-100 dark:bg-slate-950 h-2 rounded-full overflow-hidden">
+                        <div class="bg-emerald-500 h-full rounded-full transition-all" style="width:${active.xp % 100}%"></div>
+                      </div>
+                    </div>
+                    <div class="bg-emerald-50 dark:bg-emerald-950/40 p-3 rounded-2xl border">
+                      <span class="text-sm font-black text-emerald-700 dark:text-emerald-400">${active.points} Pontos</span>
+                    </div>
+                    <div class="space-y-2 border-t pt-4 text-left">
+                      <span class="text-[10px] font-black uppercase text-slate-400 block">🏆 Medalhas</span>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${active.badges.map(b => `
+                          <span class="text-[9px] font-bold px-2 py-1 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-amber-700 dark:text-amber-400 rounded-lg">${b}</span>
+                        `).join('')}
+                      </div>
+                    </div>
+                    <div class="space-y-2 border-t pt-4 text-left">
+                      <span class="text-[10px] font-black uppercase text-slate-400 block">📚 Metas</span>
+                      <div class="space-y-2">
+                        ${active.goals.map(g => `
+                          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border text-[10px] font-bold">
+                            <span class="${g.completed ? 'line-through text-slate-400' : ''}">${g.title}</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] ${g.completed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}">${g.completed ? 'Concluída' : 'Ativa'}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="lg:col-span-8 bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-4">
+                    <div class="flex border-b pb-px gap-4 text-xs font-bold">
+                      <button onclick="setParentTab('overview')" class="pb-2 px-1 border-b-2 transition ${state.parentTab === 'overview' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}">Relatório</button>
+                      <button onclick="setParentTab('story')" class="pb-2 px-1 border-b-2 transition ${state.parentTab === 'story' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}">Mural</button>
+                      <button onclick="setParentTab('chat')" class="pb-2 px-1 border-b-2 transition ${state.parentTab === 'chat' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-400'}">Chat</button>
+                    </div>
+                    <div class="pt-2">
+                      ${state.parentTab === 'overview' ? `
+                        <div class="space-y-4">
+                          <div class="bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border">
+                            <h4 class="font-extrabold text-xs">📊 Monitoramento Diário</h4>
+                            <p class="text-xs text-slate-500 mt-1">Este painel reflete os feedbacks de comportamento emitidos pelo professor.</p>
+                          </div>
+                          <div class="grid sm:grid-cols-2 gap-4">
+                            <div class="border p-4 rounded-xl space-y-2 text-xs">
+                              <span class="text-[10px] font-black text-slate-400 uppercase">Comportamento</span>
+                              <h5 class="font-bold text-emerald-600 text-sm">🌟 Exemplar</h5>
+                              <p class="text-slate-500">Nenhum feedback negativo esta semana.</p>
+                            </div>
+                            <div class="border p-4 rounded-xl space-y-2 text-xs">
+                              <span class="text-[10px] font-black text-slate-400 uppercase">Engajamento</span>
+                              <h5 class="font-bold text-indigo-600 text-sm">📈 Em progresso</h5>
+                              <p class="text-slate-500">Incentive a concluir as metas diárias!</p>
+                            </div>
+                          </div>
+                        </div>
+                      ` : state.parentTab === 'story' ? renderStoryFeed() : renderChatBox(active.id)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+        } else if (state.activeTab === 'student') {
+          const active = getActiveStudent();
+          if (active) {
+            html += `
+              <div class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 space-y-6 min-h-[500px]">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+                  <div>
+                    <span class="bg-amber-100 dark:bg-amber-950 text-amber-700 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider block w-fit">Aventura Estudante</span>
+                    <h2 class="text-xl sm:text-2xl font-black mt-1">Sua Jornada Escolar!</h2>
+                  </div>
+                  <div class="flex items-center gap-2 bg-white dark:bg-slate-900 border p-1.5 rounded-2xl shadow-sm">
+                    <span class="text-[10px] font-bold text-slate-400 px-2 uppercase">QUEM É VOCÊ?</span>
+                    ${state.students.map(s => `
+                      <button onclick="setSelectedStudent('${s.id}')" class="text-xs font-bold px-2.5 py-1.5 rounded-xl transition ${s.id === state.selectedStudentId ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">
+                        ${s.name.split(' ')[0]}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+                
+                <div class="grid lg:grid-cols-12 gap-6 items-start">
+                  <div class="lg:col-span-4 bg-white dark:bg-slate-900 border p-5 rounded-2xl text-center space-y-5">
+                    <div class="relative inline-block bg-gradient-to-tr from-amber-500/10 to-indigo-500/10 p-4 rounded-3xl border w-full">
+                      ${renderMonsterSvg(active.avatar, 130)}
+                      <div class="absolute -bottom-2 right-1/2 translate-x-1/2 bg-amber-500 text-white font-black text-xs px-2.5 py-1 rounded-full shadow-md flex items-center gap-1 border-2 border-white">👑 Nível ${active.level}</div>
+                    </div>
+                    <div>
+                      <h3 class="font-extrabold text-base">${active.name}</h3>
+                      <p class="text-[10px] text-slate-400 font-mono mt-0.5">ESTRELA DA CLASSE</p>
+                    </div>
+                    <div class="space-y-1 text-left px-1">
+                      <div class="flex justify-between text-[10px] font-bold text-slate-400">
+                        <span>XP: ${active.xp}</span>
+                        <span>${active.xp % 100}/100 XP</span>
+                      </div>
+                      <div class="w-full bg-slate-100 dark:bg-slate-950 h-2.5 rounded-full overflow-hidden">
+                        <div class="bg-gradient-to-r from-amber-400 to-indigo-500 h-full rounded-full transition-all duration-300" style="width:${active.xp % 100}%"></div>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 text-xs font-bold">
+                      <div class="bg-slate-50 dark:bg-slate-950 border p-3 rounded-xl">
+                        <span class="text-slate-800 dark:text-slate-100 block text-sm font-black">${active.points}</span>
+                        <span class="text-[9px] text-slate-400">PONTOS</span>
+                      </div>
+                      <div class="bg-slate-50 dark:bg-slate-950 border p-3 rounded-xl">
+                        <span class="text-slate-800 dark:text-slate-100 block text-sm font-black">${active.badges.length}</span>
+                        <span class="text-[9px] text-slate-400">MEDALHAS</span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div class="lg:col-span-8 space-y-6">
+                    <div class="bg-white dark:bg-slate-900 border p-5 rounded-2xl space-y-4">
+                      <div>
+                        <h4 class="font-extrabold text-slate-800 dark:text-slate-100 text-xs sm:text-sm">🎯 Suas Missões Escolares</h4>
+                        <p class="text-[11px] text-slate-400">Complete suas tarefas diárias para ganhar XP!</p>
+                      </div>
+                      <div class="space-y-2">
+                        ${active.goals.map(g => `
+                          <button onclick="handleToggleGoal('${g.id}')" class="w-full flex items-center justify-between p-3.5 rounded-2xl border text-left text-xs transition ${g.completed ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 text-slate-400' : 'bg-slate-50 hover:bg-slate-100 border-slate-100 dark:bg-slate-950 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bold'}">
+                            <div class="flex items-center gap-2.5">
+                              <span>${g.completed ? '✅' : '⭕'}</span>
                               <div>
-                                <span className={goal.completed ? 'line-through text-slate-400' : ''}>{goal.title}</span>
-                                <span className="text-[9px] text-slate-400 block font-normal">Categoria: {goal.category === 'academic' ? '📚 Acadêmica' : '🤝 Comportamento'}</span>
+                                <span class="${g.completed ? 'line-through text-slate-400' : ''}">${g.title}</span>
+                                <span class="text-[9px] text-slate-400 block font-normal">Categoria: ${g.category === 'academic' ? '📚 Acadêmica' : '🤝 Comportamento'}</span>
                               </div>
                             </div>
-                            <span className="text-amber-500 font-black">{goal.completed ? 'Completado! ✨' : '+40 XP'}</span>
+                            <span class="text-amber-500 font-black">${g.completed ? '✅ Feito!' : '+40 XP'}</span>
                           </button>
-                        ))}
+                        `).join('')}
                       </div>
                     </div>
-
-                    {/* Live Customizer Sandbox */}
-                    <AvatarCustomizer config={activeStudent.avatar} onChange={(newAvatar) => {
-                      setStudents(prev => prev.map(s => s.id === activeStudent.id ? { ...s, avatar: newAvatar } : s));
-                    }} />
+                    
+                    <div class="bg-white dark:bg-slate-900 border p-5 rounded-2xl">
+                      ${renderAvatarCustomizer(active)}
+                    </div>
                   </div>
                 </div>
               </div>
-            )}
-          </main>
+            `;
+          }
+        }
 
-          {/* Footer element */}
-          <footer className="border-t bg-white dark:bg-slate-900 py-6 mt-16 text-center text-xs text-slate-400 font-semibold space-y-2">
-            <div className="flex justify-center items-center gap-1 text-slate-400">
-              <Icon name="trophy" className="w-4 h-4 text-amber-500" />
+        html += '</main>';
+
+        // Footer
+        html += `
+          <footer class="border-t bg-white dark:bg-slate-900 py-6 mt-16 text-center text-xs text-slate-400 font-semibold">
+            <div class="flex justify-center items-center gap-1 text-slate-400">
+              <span>🏆</span>
               <span>ClassHero Edu • 2026</span>
             </div>
-            <p className="text-[11px] font-normal text-slate-400 px-4">Uma plataforma moderna para aproximar professores e famílias em prol da infância socioemocional.</p>
           </footer>
+        `;
 
-          {/* Create custom AddStudentModal dialog */}
-          <AddStudentModal isOpen={showAddStudentModal} onClose={() => setShowAddStudentModal(false)} onAddStudent={handleAddStudent} />
+        // Modals
+        if (state.showAddStudentModal) {
+          const tempAvatar = state._tempAvatar || getRandomAvatar();
+          html += `
+            <div class="modal-overlay" onclick="if(event.target===this) closeAddStudentModal()">
+              <div class="modal-content">
+                <button onclick="closeAddStudentModal()" class="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition">✕</button>
+                
+                <div class="text-center">
+                  <h2 class="text-xl font-extrabold text-slate-800 dark:text-slate-100">Criar Novo Monstrinho ClassHero</h2>
+                  <p class="text-xs text-slate-400 mt-1">Insira os dados da criança e configure seu primeiro avatar especial!</p>
+                </div>
+                
+                <form onsubmit="handleAddStudentFromForm(event)" class="grid md:grid-cols-12 gap-5 mt-4">
+                  <div class="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950/40 p-4 rounded-2xl border border-dashed relative">
+                    <button type="button" onclick="randomizeAvatar()" class="absolute top-2 right-2 px-2 py-1 bg-white dark:bg-slate-800 border rounded-lg text-[9px] font-bold text-indigo-600 shadow-sm">🎲 Aleatório</button>
+                    <div id="avatarPreview">${renderMonsterSvg(tempAvatar, 100)}</div>
+                  </div>
+                  
+                  <div class="md:col-span-8 space-y-4">
+                    <div class="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-[10px] font-bold text-slate-400">NOME DO ALUNO</label>
+                        <input type="text" id="studentName" placeholder="Ex: Lucas Silva" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs" required>
+                      </div>
+                      <div>
+                        <label class="text-[10px] font-bold text-slate-400">NOME DO RESPONSÁVEL</label>
+                        <input type="text" id="parentName" placeholder="Ex: Carla Silva" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs" required>
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <span class="text-[10px] font-bold text-slate-400 block mb-1">COR DO CORPO</span>
+                      <div class="flex flex-wrap gap-1.5">
+                        ${BODY_COLORS.map(c => `
+                          <button type="button" onclick="setTempAvatarColor('${c}')" class="w-5.5 h-5.5 rounded-full border transition ${(state._tempAvatar?.color || '#60A5FA') === c ? 'border-indigo-600 scale-110' : 'border-transparent'}" style="background-color:${c}"></button>
+                        `).join('')}
+                      </div>
+                    </div>
+                    
+                    <div class="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <span class="text-[10px] font-bold text-slate-400 block">FORMATO</span>
+                        <select id="tempBodyType" onchange="updateTempAvatar('bodyType', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border text-xs py-1 px-2 rounded-xl">
+                          <option value="round" ${tempAvatar.bodyType === 'round' ? 'selected' : ''}>Arredondado</option>
+                          <option value="square" ${tempAvatar.bodyType === 'square' ? 'selected' : ''}>Quadrado</option>
+                          <option value="bean" ${tempAvatar.bodyType === 'bean' ? 'selected' : ''}>Feijãozinho</option>
+                          <option value="triangle" ${tempAvatar.bodyType === 'triangle' ? 'selected' : ''}>Triangular</option>
+                        </select>
+                      </div>
+                      <div>
+                        <span class="text-[10px] font-bold text-slate-400 block">ACESSÓRIO</span>
+                        <select id="tempAccessory" onchange="updateTempAvatar('accessory', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border text-xs py-1 px-2 rounded-xl">
+                          <option value="none" ${tempAvatar.accessory === 'none' ? 'selected' : ''}>Nenhum</option>
+                          <option value="cap" ${tempAvatar.accessory === 'cap' ? 'selected' : ''}>Boné</option>
+                          <option value="headphones" ${tempAvatar.accessory === 'headphones' ? 'selected' : ''}>Fones</option>
+                          <option value="bow" ${tempAvatar.accessory === 'bow' ? 'selected' : ''}>Laço</option>
+                          <option value="star" ${tempAvatar.accessory === 'star' ? 'selected' : ''}>Estrela</option>
+                        </select>
+                      </div>
+                    </div>
+                    
+                    <div class="flex gap-2 pt-2">
+                      <button type="button" onclick="closeAddStudentModal()" class="w-1/3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 rounded-xl text-xs font-bold">Cancelar</button>
+                      <button type="submit" class="w-2/3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">Salvar Mascote</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          `;
+        }
 
-          {/* Select Points Award Modal Drawer (Teacher screen) */}
-          {showPointModal && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-              <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-2xl max-w-lg w-full space-y-4">
-                <div className="flex justify-between items-center pb-2 border-b">
+        if (state.showPointModal) {
+          const target = state.selectedPointStudent;
+          html += `
+            <div class="modal-overlay" onclick="if(event.target===this) closePointModal()">
+              <div class="modal-content">
+                <div class="flex justify-between items-center pb-2 border-b">
                   <div>
-                    <h3 className="font-extrabold text-sm text-slate-800 dark:text-slate-100">{selectedPointStudent ? `Avaliar: ${selectedPointStudent.name}` : 'Avaliar Toda a Classe'}</h3>
-                    <p className="text-[10px] text-slate-400">Escolha uma categoria comportamental de teste:</p>
+                    <h3 class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${target ? 'Avaliar: ' + target.name : 'Avaliar Toda a Classe'}</h3>
+                    <p class="text-[10px] text-slate-400">Escolha uma categoria:</p>
                   </div>
-                  <button onClick={() => { setShowPointModal(false); setSelectedPointStudent(null); }} className="text-xs font-bold text-slate-400 hover:text-slate-800 px-2 py-1 bg-slate-50 dark:bg-slate-800 rounded-lg">Fechar</button>
+                  <button onclick="closePointModal()" class="text-xs font-bold text-slate-400 hover:text-slate-800 px-2 py-1 bg-slate-50 dark:bg-slate-800 rounded-lg">Fechar</button>
                 </div>
-
-                {/* Positive Feedbacks list */}
-                <div className="space-y-2">
-                  <span className="text-[10px] font-black text-emerald-600 uppercase block tracking-wider">Atitudes Positivas (+XP)</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {POINT_CATEGORIES.filter(c => c.type === 'positive').map(cat => (
-                      <button key={cat.id} onClick={() => handleGivePoints(cat)} className="flex items-center gap-2 p-2 text-left border rounded-xl hover:bg-emerald-50/50 hover:border-emerald-200 transition">
-                        <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 font-bold flex items-center justify-center text-xs">+{cat.value}</span>
-                        <div className="text-[10px] font-bold">
-                          <span className="block leading-tight text-slate-700 dark:text-slate-300">{cat.name}</span>
-                        </div>
+                
+                <div class="space-y-2 mt-3">
+                  <span class="text-[10px] font-black text-emerald-600 uppercase block">👍 Positivas (+XP)</span>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${POINT_CATEGORIES.filter(c => c.type === 'positive').map(cat => `
+                      <button onclick="handleGivePointsFromModal('${cat.id}')" class="flex items-center gap-2 p-2 text-left border rounded-xl hover:bg-emerald-50/50 hover:border-emerald-200 transition">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 font-bold flex items-center justify-center text-xs">+${cat.value}</span>
+                        <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300">${cat.name}</span>
                       </button>
-                    ))}
+                    `).join('')}
                   </div>
                 </div>
-
-                {/* Needs Work Feedbacks list */}
-                <div className="space-y-2 pt-2">
-                  <span className="text-[10px] font-black text-red-500 uppercase block tracking-wider">Necessita Foco (Atenção)</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {POINT_CATEGORIES.filter(c => c.type === 'needs_work').map(cat => (
-                      <button key={cat.id} onClick={() => handleGivePoints(cat)} className="flex items-center gap-2 p-2 text-left border rounded-xl hover:bg-red-50/50 hover:border-red-200 transition">
-                        <span className="w-7 h-7 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-500 font-bold flex items-center justify-center text-xs">{cat.value}</span>
-                        <div className="text-[10px] font-bold">
-                          <span className="block leading-tight text-slate-700 dark:text-slate-300">{cat.name}</span>
-                        </div>
+                
+                <div class="space-y-2 pt-3">
+                  <span class="text-[10px] font-black text-red-500 uppercase block">⚠️ Atenção</span>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${POINT_CATEGORIES.filter(c => c.type === 'needs_work').map(cat => `
+                      <button onclick="handleGivePointsFromModal('${cat.id}')" class="flex items-center gap-2 p-2 text-left border rounded-xl hover:bg-red-50/50 hover:border-red-200 transition">
+                        <span class="w-7 h-7 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-500 font-bold flex items-center justify-center text-xs">${cat.value}</span>
+                        <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300">${cat.name}</span>
                       </button>
-                    ))}
+                    `).join('')}
                   </div>
                 </div>
               </div>
             </div>
-          )}
-        </div>
-      );
-    }
+          `;
+        }
 
-    // Mount React App
-    const rootElement = document.getElementById("root");
-    const root = ReactDOM.createRoot(rootElement);
-    root.render(<App />);
+        app.innerHTML = html;
+      }
+
+      // ============================================================
+      // FUNÇÕES DE RENDERIZAÇÃO DE COMPONENTES
+      // ============================================================
+      
+      function renderStoryFeed() {
+        if (state.storyPosts.length === 0) {
+          return `
+            <div class="text-center py-10 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-dashed">
+              <div class="text-4xl mb-2">📄</div>
+              <p class="text-xs text-slate-500 font-bold">Mural vazio no momento.</p>
+              <p class="text-[11px] text-slate-400">Atividades e novidades compartilhadas aparecerão listadas aqui.</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="space-y-4">
+            ${state.storyPosts.map(post => `
+              <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4 sm:p-5 rounded-2xl shadow-sm space-y-4">
+                <div class="flex justify-between items-start">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center font-bold text-indigo-600 text-xs border">RM</div>
+                    <div>
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-xs text-slate-800 dark:text-slate-100">${post.author}</span>
+                        <span class="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-slate-500 font-semibold">${post.role}</span>
+                      </div>
+                      <span class="text-[9px] text-slate-400 block">${post.date}</span>
+                    </div>
+                  </div>
+                  ${state.activeTab === 'teacher' ? `<button onclick="handleDeletePost('${post.id}')" class="text-slate-300 hover:text-red-500 p-1 rounded-lg transition">🗑️</button>` : ''}
+                </div>
+                
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">${post.content}</p>
+                
+                <div class="flex items-center gap-4 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                  <button onclick="handleLikePost('${post.id}')" class="flex items-center gap-1.5 text-slate-500 hover:text-indigo-600 font-bold transition">👍 Curtir (${post.likes})</button>
+                  <span class="text-slate-400">💬 ${post.comments.length} Comentários</span>
+                </div>
+                
+                <div class="space-y-2 border-t border-slate-50 dark:border-slate-800/60 pt-3">
+                  ${post.comments.length > 0 ? `
+                    <div class="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+                      ${post.comments.map(c => `
+                        <div class="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl text-xs">
+                          <div class="flex justify-between font-bold text-slate-700 dark:text-slate-300 text-[10px]">
+                            <span>${c.author}</span>
+                            <span class="text-[9px] text-slate-400 font-normal">${c.date}</span>
+                          </div>
+                          <p class="text-slate-600 dark:text-slate-400 mt-0.5 text-xs">${c.content}</p>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                  
+                  <form onsubmit="handleCommentSubmit('${post.id}', event)" class="flex gap-2">
+                    <input type="text" id="comment-${post.id}" placeholder="${state.activeTab === 'teacher' ? 'Responda como professor...' : 'Envie um comentário...'}" class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <button type="submit" class="px-3 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 font-bold rounded-xl text-xs transition">Enviar</button>
+                  </form>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      function renderChatBox(studentId) {
+        const msgs = state.messages.filter(m => m.studentId === studentId);
+        const isTeacher = state.activeTab === 'teacher';
+        const senderRole = isTeacher ? 'teacher' : 'parent';
+
+        return `
+          <div class="space-y-4">
+            <div class="space-y-3.5 max-h-[300px] overflow-y-auto p-3.5 bg-slate-50 dark:bg-slate-950/40 rounded-2xl border border-slate-100 dark:border-slate-800">
+              ${msgs.length === 0 ? `
+                <p class="text-center py-10 text-xs text-slate-400 italic">Nenhuma mensagem direta ainda.</p>
+              ` : msgs.map(msg => {
+                const isMine = msg.sender === senderRole;
+                return `
+                  <div class="flex ${isMine ? 'justify-end' : 'justify-start'}">
+                    <div class="max-w-[85%] rounded-2xl p-3 text-xs shadow-sm ${isMine ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-tl-none'}">
+                      <p class="leading-relaxed">${msg.content}</p>
+                      <span class="text-[8px] block mt-1 text-right ${isMine ? 'text-indigo-200' : 'text-slate-400'}">${msg.timestamp}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            
+            <form onsubmit="handleSendMessageFromChat(event, '${studentId}')" class="flex gap-2">
+              <input type="text" id="chatInput" placeholder="Escreva uma mensagem..." class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-700 dark:text-slate-300">
+              <button type="submit" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition">📨</button>
+            </form>
+          </div>
+        `;
+      }
+
+      function renderAvatarCustomizer(student) {
+        const config = student.avatar;
+        const colorButtons = BODY_COLORS.map(c => `
+          <button onclick="updateAvatarColor('${student.id}', '${c}')" 
+            class="w-7 h-7 rounded-full border-2 transition ${config.color === c ? 'border-slate-800 dark:border-white scale-110 shadow-md' : 'border-transparent'}"
+            style="background-color:${c}"></button>
+        `).join('');
+
+        return `
+          <div class="grid md:grid-cols-12 gap-6 items-center">
+            <div class="md:col-span-4 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950/40 p-5 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 min-h-[220px]">
+              ${renderMonsterSvg(config, 150)}
+              <p class="mt-3 text-[10px] font-mono text-slate-500 bg-white dark:bg-slate-900 px-3 py-1 rounded-full border border-slate-100 dark:border-slate-800 shadow-sm">✨ Mascote Customizado</p>
+            </div>
+            <div class="md:col-span-8 space-y-4">
+              <h3 class="text-base font-extrabold text-slate-800 dark:text-slate-100">Personalize seu Mascote</h3>
+              
+              <div>
+                <span class="text-[10px] font-bold text-slate-400 block mb-1">COR DO CORPO</span>
+                <div class="flex flex-wrap gap-2">${colorButtons}</div>
+              </div>
+              
+              <div class="grid sm:grid-cols-2 gap-3.5">
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 block">FORMATO</label>
+                  <select onchange="updateAvatarProp('${student.id}', 'bodyType', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    <option value="round" ${config.bodyType === 'round' ? 'selected' : ''}>Arredondado</option>
+                    <option value="square" ${config.bodyType === 'square' ? 'selected' : ''}>Quadrado</option>
+                    <option value="bean" ${config.bodyType === 'bean' ? 'selected' : ''}>Feijãozinho</option>
+                    <option value="triangle" ${config.bodyType === 'triangle' ? 'selected' : ''}>Triangular</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 block">OLHOS</label>
+                  <select onchange="updateAvatarProp('${student.id}', 'eyeType', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    <option value="two" ${config.eyeType === 'two' ? 'selected' : ''}>Padrão</option>
+                    <option value="one" ${config.eyeType === 'one' ? 'selected' : ''}>Ciclope</option>
+                    <option value="cute" ${config.eyeType === 'cute' ? 'selected' : ''}>Fofinho</option>
+                    <option value="cool" ${config.eyeType === 'cool' ? 'selected' : ''}>Óculos Escuros</option>
+                    <option value="glasses" ${config.eyeType === 'glasses' ? 'selected' : ''}>Óculos</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 block">BOCA</label>
+                  <select onchange="updateAvatarProp('${student.id}', 'mouthType', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    <option value="smile" ${config.mouthType === 'smile' ? 'selected' : ''}>Sorriso</option>
+                    <option value="wide" ${config.mouthType === 'wide' ? 'selected' : ''}>Sorrisão</option>
+                    <option value="tongue" ${config.mouthType === 'tongue' ? 'selected' : ''}>Língua</option>
+                    <option value="gasp" ${config.mouthType === 'gasp' ? 'selected' : ''}>Espantado</option>
+                    <option value="determined" ${config.mouthType === 'determined' ? 'selected' : ''}>Determinado</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-slate-400 block">ACESSÓRIO</label>
+                  <select onchange="updateAvatarProp('${student.id}', 'accessory', this.value)" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    <option value="none" ${config.accessory === 'none' ? 'selected' : ''}>Nenhum</option>
+                    <option value="cap" ${config.accessory === 'cap' ? 'selected' : ''}>Boné</option>
+                    <option value="headphones" ${config.accessory === 'headphones' ? 'selected' : ''}>Fones</option>
+                    <option value="bow" ${config.accessory === 'bow' ? 'selected' : ''}>Laço</option>
+                    <option value="star" ${config.accessory === 'star' ? 'selected' : ''}>Estrela</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // ============================================================
+      // INICIALIZAÇÃO
+      // ============================================================
+      
+      // Selecionar primeiro aluno por padrão
+      if (state.students.length > 0 && !state.selectedStudentId) {
+        state.selectedStudentId = state.students[0].id;
+      }
+
+      render();
+    });
   </script>
 </body>
 </html>
-
+   
+         
+  
+          
+     
